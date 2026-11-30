@@ -15,6 +15,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "Material.h"
+#include "Textura.h"
 #include "ShaderProgram.h"
 
 namespace PAG {
@@ -56,6 +57,7 @@ namespace PAG {
         std::string _directorio;
         ShaderProgram _shader_modelo;
         Material* _material = nullptr;
+        Textura* _textura = nullptr;
 
     public:
         std::string _nombreModelo;

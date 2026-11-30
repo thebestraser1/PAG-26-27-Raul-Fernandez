@@ -89,8 +89,16 @@ namespace PAG {
             //Asignaré para esta práctica como color las normales del modelo
             _normales.emplace_back(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
 
-            //Se asignan coordenadas de textura
-            _coordenadasT.emplace_back(mesh->mTextureCoords[i]->x, mesh->mTextureCoords[i]->y);
+            //Se asignan coordenadas de textura (tal y como viene en la documentacion oficial)
+            if(mesh->mTextureCoords[0])
+            {
+                glm::vec2 vec;
+                vec.x = mesh->mTextureCoords[0][i].x;
+                vec.y = mesh->mTextureCoords[0][i].y;
+                _coordenadasT.emplace_back(vec);
+            }
+            else
+                _coordenadasT.emplace_back(0.0f, 0.0f);
         }
 
         //Procesamos los índices
