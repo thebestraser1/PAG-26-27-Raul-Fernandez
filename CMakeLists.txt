@@ -29,6 +29,8 @@ add_executable(${PROJECT_NAME} ${MY_FILES} ${GLAD_FILES} ${IMGUI_FILES}
         Material.h
         Luz.cpp
         Luz.h
+        lodepng.cpp
+        lodepng.h
 )
 
 #Definimos este directorio para buscar includes
