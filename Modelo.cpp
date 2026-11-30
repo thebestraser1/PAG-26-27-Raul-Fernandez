@@ -88,6 +88,9 @@ namespace PAG {
 
             //Asignaré para esta práctica como color las normales del modelo
             _normales.emplace_back(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
+
+            //Se asignan coordenadas de textura
+            _coordenadasT.emplace_back(mesh->mTextureCoords[i]->x, mesh->mTextureCoords[i]->y);
         }
 
         //Procesamos los índices
@@ -125,6 +128,13 @@ namespace PAG {
         glBufferData(GL_ARRAY_BUFFER, normales.size() * sizeof(glm::vec3), normales.data(), GL_STATIC_DRAW);
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
         glEnableVertexAttribArray(1); //Colocamos color de vértices como atributo 1
+
+        //Datos de textura (location = 2)
+        glGenBuffers ( 1, &idVBO_textura );
+        glBindBuffer ( GL_ARRAY_BUFFER, idVBO_textura );
+        glBufferData ( GL_ARRAY_BUFFER, _coordenadasT.size () * sizeof ( glm::vec2 ), _coordenadasT.data (), GL_STATIC_DRAW );
+        glVertexAttribPointer ( 2, 2, GL_FLOAT, GL_FALSE, sizeof ( glm::vec2 ), nullptr );
+        glEnableVertexAttribArray ( 2 ); //Colocamos las coordenadas de textura como atributo 2
 
         //Procesamiento de índices (IBOs)
         glGenBuffers(1, &idIBO);

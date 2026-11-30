@@ -43,10 +43,12 @@ namespace PAG {
         GLuint idVAO = 0; // Identificador del vertex array object
         GLuint idVBO_posiciones = 0; // Identificador del vertex buffer object de posiciones
         GLuint idVBO_normales = 0; // Identificador del vertex buffer object de colores
+        GLuint idVBO_textura = 0; // Identificador de la textura
         GLuint idIBO = 0; // Identificador del index buffer object
 
         std::vector<glm::vec3> _vertices;
         std::vector<glm::vec3> _normales;
+        std::vector<glm::vec2> _coordenadasT;
         std::vector<unsigned int> _indices;
 
         glm::mat4 matrizModelado = glm::mat4(1.0f);     //Identidad

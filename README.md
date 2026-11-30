@@ -4416,8 +4416,8 @@ Sin embargo, esto con las luces no funciona. Si quiero sumar varias luces, neces
 fórmula borra la anterior "pintada". Esto lo muestro aquí:
 
 ```plaintext
-resultado1 = fragmento_actual × α + fragmento_en_framebuffer × (1 − α)   
-resultado2 = fragmento_actual × α + fragmento_en_framebuffer × (1 − α)   --> Si alpha = 1 (que lo será) resultado1 se borra
+resultado1 = fragmentoActual × α + fragmentoFramebuffer × (1 − α)   
+resultado2 = fragmentoActual × α + fragmentoFramebuffer × (1 − α)   --> Si alpha = 1 (que lo será) resultado1 se borra
 ```
 
 Por tanto, para añadir al _framebuffer_ (y no reemplazar), el _blending_ exige que a partir de la segunda luz se use 
@@ -4430,7 +4430,7 @@ glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 Esta tiene como fórmula: 
 
 $$$
-resultado = fragmento_actual × α + fragmento_en_framebuffer × α
+resultado = fragmentoActual × α + fragmentoFramebuffer × α
 $$$
 
 De esa manera se tiene adición de cada una de las luces. Ojo, esto solo debe hacerse a partir de la 2ª luz de un modelo
