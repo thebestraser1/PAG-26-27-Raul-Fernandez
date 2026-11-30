@@ -12,6 +12,7 @@
 #include "Listener.h"
 #include "Luz.h"
 #include "Material.h"
+#include "Textura.h"
 #include "Ventanas.h"
 
 
@@ -45,6 +46,9 @@ namespace PAG {
 
         //Luces
         std::vector<Luz*> _luces;
+
+        //Texturas
+        std::vector<Textura*> _texturas;
 
         //Aspecto de ventana
         int anchoVentana = 1280;
@@ -99,7 +103,6 @@ namespace PAG {
         bool comprobar_luces_mismo_nombre(const std::string &nombreLuz) const;
         void borrar_luz_por_nombre(const std::string &nombre_luz);
         Luz* obtener_luz_por_nombre(const std::string &nombreLuz) const;
-
     };
 } // PAG
 

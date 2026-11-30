@@ -4,6 +4,7 @@
 
 #ifndef PRACTICA1_TEXTURA_H
 #define PRACTICA1_TEXTURA_H
+#include "glad/glad.h"
 #include "lodepng.h"
 #include <stdexcept>
 #include <string>
@@ -12,17 +13,18 @@
 
 namespace PAG {
     class Textura {
+    public:
+        std::string nombre;
+        GLuint _idTextura;
     private:
         std::vector<unsigned char> imagen; // Los píxeles de la imagen
         unsigned ancho;
         unsigned alto;
 
     public:
-        Textura(const std::string& rutaFichero);
-        unsigned getAncho() const;
-        unsigned getAlto() const;
-        std::vector<unsigned char> & getImagen();
-        ~Textura() = default;
+        Textura(const std::string& nombre, const std::string &rutaFichero);
+
+        ~Textura();
     };
 } // PAG
 

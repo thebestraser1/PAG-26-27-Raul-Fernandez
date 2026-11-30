@@ -7,7 +7,11 @@ namespace PAG {
      * Constructor de textura a partir de una ruta de ficheros. Aunque el intercambio sea ineficiente,
      * al colgar de Renderer sólo se hace una vez por textura cargada.
      */
-    PAG::Textura::Textura(const std::string& rutaFichero) : ancho(0), alto(0) {
+    PAG::Textura::Textura(const std::string& nombre, const std::string& rutaFichero) : ancho(0), alto(0), nombre(nombre) {
+
+        /**
+         * CARGA DE FICHERO
+         */
 
         unsigned error = lodepng::decode (imagen, ancho, alto, rutaFichero);
 
@@ -37,22 +41,41 @@ namespace PAG {
                 ++bot;
             }
         }
+
+
+        /**
+         * CARGA EN OPENGL
+         */
+
+        _idTextura = -1;
+        glGenTextures ( 1, &_idTextura );
+
+        glBindTexture ( GL_TEXTURE_2D, _idTextura );
+
+        // Cómo resolver la minificación. En este caso, le decimos que utilice mipmaps, y que aplique interpolación lineal
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR );
+        // Cómo resolver la magnificación. En este caso, le decimos que utilice mipmaps, y que aplique interpolación lineal
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR );
+        // Cómo pasar de coordenadas de textura a coordenadas en el espacio de la textura en horizontal
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
+        // Cómo pasar de coordenadas de textura a coordenadas en el espacio de la textura en vertical
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
+        // Transferimos la información de la imagen. En este caso, la imagen está guardada en std::vector _pixels;
+        glTexImage2D ( GL_TEXTURE_2D, 0, GL_RGBA, ancho, alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, (GLvoid*) imagen.data() );
+
+        glGenerateMipmap ( GL_TEXTURE_2D );
     }
 
 
     /**
-     * GETTERS
+     * Destructor de textura (también en OpenGL)
      */
+    Textura::~Textura() {
 
-    unsigned PAG::Textura::getAncho() const {
-        return ancho;
-    }
-
-    unsigned PAG::Textura::getAlto() const{
-        return alto;
-    }
-
-    std::vector<unsigned char> & Textura::getImagen() {
-        return imagen;
+        //Si está cargado en OpenGL, tiene id distinto de -1
+        if (_idTextura != -1) {
+            glDeleteTextures(1, &_idTextura);
+            _idTextura = -1;
+        }
     }
 } // PAG
