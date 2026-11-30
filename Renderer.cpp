@@ -118,6 +118,7 @@ namespace PAG {
 
                 if (sinLuces) {
                     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                    controlar_subrutinas_modelo(modelo);
                     modelo->Dibujar();
                 }else {
                     bool primera = true;
@@ -130,8 +131,9 @@ namespace PAG {
                             glBlendFunc(GL_SRC_ALPHA, GL_ONE);
                         }
 
-                        if (modelo->getShaderModelo()->nombre_shader() == "pag08") {
-                            luz->aplicarLuz(modelo->getShaderModelo(), _camara->getMatV());
+                        if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
+                            modelo->getShaderModelo()->nombre_shader() == "pag09") {
+                            controlar_subrutinas_modelo(modelo, luz);
                         }
 
                         modelo->Dibujar();
@@ -141,6 +143,7 @@ namespace PAG {
             }
         }
     }
+
 
     /**
      * Función encargada de otorgar los uniforms que necesite el shader program de cada práctica en concreto para el modelo
@@ -204,60 +207,9 @@ namespace PAG {
             //                  PAG 07
             //---------------------------------------------
             if (modelo_usado->getShaderModelo()->nombre_shader() == "pag07") {
-                bool hayQueBorrarMaterial = false;
-                Material* materialModelo = nullptr;
-                std::string nombreSubrutina = "colorMalla";     //Por defecto se escogerá la subrutina de malla
 
                 if (_modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE) {
-
-                    materialModelo = modelo_usado->obtenerMaterial();
-                    nombreSubrutina = "colorMaterial";
-
-                    if (materialModelo == nullptr) {
-                        hayQueBorrarMaterial = true;
-                        materialModelo = new Material("default", {0,0,0}, {0,0,0}, {0,0,0}, 1);
-                    }
-
-                    GLint Ka_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ka");
-                    GLint Kd_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Kd");
-                    GLint Ks_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ks");
-                    GLint brillo_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "brillo");
-
-                    if (Ka_asignar != -1 ) {
-                        glUniform3fv(Ka_asignar, 1, &materialModelo->ka[0]);
-                    }
-
-                    if (Kd_asignar != -1 ) {
-                        glUniform3fv(Kd_asignar, 1, &materialModelo->kd[0]);
-                    }
-
-                    if (Ks_asignar != -1) {
-                        glUniform3fv(Ks_asignar, 1, &materialModelo->ks[0]);
-                    }
-
-                    if (brillo_asignar != -1) {
-                        glUniform1f(brillo_asignar, materialModelo->brillo);
-                    }
-                }
-
-                //   PAG 07 (subrutina entre malla o material)
-                //Uniforms del fragment shader (subrutinas) --> Voy a hacer el proceso completo (aunque no haga falta) para
-                //tener el modelo mental
-
-                //Este es el hueco que ocupa la subrutina en el vector que usará glUniformSubroutinesuiv
-                GLint subrutinaMalla_O_Difuso  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaODifuso" );
-
-                //Este es el índice de la función elegida para la subrutina (que se pondrá en el hueco del vector de antes)
-                GLuint id_Malla_O_Difuso = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
-
-                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-                GLuint indices[1];
-                indices[subrutinaMalla_O_Difuso]  = id_Malla_O_Difuso;
-                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
-
-                if (hayQueBorrarMaterial) {
-                    delete materialModelo;
-                    materialModelo = nullptr;
+                    modelo_usado->asignar_uniforms_material();
                 }
             }
 
@@ -267,166 +219,178 @@ namespace PAG {
             //---------------------------------------------
             if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08") {
 
-                //---------------------------------------------
-                //    PAG 08 (gestión de subrutina de color fijo) --> Si no hay luces o está la malla seleccionada
-                //---------------------------------------------
-                std::string nombreSubrutina = "colorFijo";
+                if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                      || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
 
-                if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
-                    || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
-
-                    GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
-                    if (subrutinaMalla_O_Luz == -1)
-                        throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina");
-                    GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
-                    if (id_Malla_O_Luz == -1)
-                        throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina");
-
-                    //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-                    GLuint indices[1];
-                    indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
-                    glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
-
-                    }
-
-                //---------------------------------------------
-                //    PAG 08 (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
-                //---------------------------------------------
-                else {
-                    bool hayQueBorrarMaterial = false;
-                    Material* materialModelo = nullptr;
-
-                    materialModelo = modelo_usado->obtenerMaterial();
-
-                    if (materialModelo == nullptr) {
-                        hayQueBorrarMaterial = true;
-                        materialModelo = new Material("default", {0,0,0}, {0,0,0}, {0,0,0}, 1);
-                    }
-
-                    GLint Ka_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ka");
-                    GLint Kd_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Kd");
-                    GLint Ks_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ks");
-                    GLint brillo_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "brillo");
-
-                    if (Ka_asignar != -1 ) {
-                        glUniform3fv(Ka_asignar, 1, &materialModelo->ka[0]);
-                    }
-
-                    if (Kd_asignar != -1 ) {
-                        glUniform3fv(Kd_asignar, 1, &materialModelo->kd[0]);
-                    }
-
-                    if (Ks_asignar != -1) {
-                        glUniform3fv(Ks_asignar, 1, &materialModelo->ks[0]);
-                    }
-
-                    if (brillo_asignar != -1) {
-                        glUniform1f(brillo_asignar, materialModelo->brillo);
-                    }
-
-                    if (hayQueBorrarMaterial) {
-                        delete materialModelo;
-                        materialModelo = nullptr;
-                    }
+                    //    PAG 08 (gestión de material)
+                    modelo_usado->asignar_uniforms_material();
                 }
             }
 
-            //TODO
             //---------------------------------------------
             //                  PAG 09
             //---------------------------------------------
             if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
 
-                //---------------------------------------------
-                //    PAG 09 (gestión de subrutina de color fijo y color de textura/material)
-                //---------------------------------------------
+                if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                      || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
 
-                std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
-                std::string nombreSubrutinaLuz = "colorFijo";
-                if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
-                    nombreSubrutinaMaterial_Textura = "colorTextura";
+                    //    PAG 09 (gestión de material)
+                    modelo_usado->asignar_uniforms_material();
                 }
-
-                //Sacamos cuantas subrutinas hay (para preparar el vector)
-                GLint tam = 0;
-                glGetProgramStageiv ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam );
-                GLuint indices[tam];
-
-
-                if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
-                    || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
-
-                    GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
-                    if (subrutinaMalla_O_Luz == -1)
-                        throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
-                    GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaLuz.c_str());
-                    if (id_Malla_O_Luz == -1)
-                        throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de luz");
-
-                    //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-                    indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
-                    glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
-
-                }
-
-                //---------------------------------------------
-                //    PAG 09 (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
-                //---------------------------------------------
-                else {
-                    bool hayQueBorrarMaterial = false;
-                    Material* materialModelo = nullptr;
-
-                    materialModelo = modelo_usado->obtenerMaterial();
-
-                    if (materialModelo == nullptr) {
-                        hayQueBorrarMaterial = true;
-                        materialModelo = new Material("default", {0,0,0}, {0,0,0}, {0,0,0}, 1);
-                    }
-
-                    GLint Ka_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ka");
-                    GLint Kd_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Kd");
-                    GLint Ks_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ks");
-                    GLint brillo_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "brillo");
-
-                    if (Ka_asignar != -1 ) {
-                        glUniform3fv(Ka_asignar, 1, &materialModelo->ka[0]);
-                    }
-
-                    if (Kd_asignar != -1 ) {
-                        glUniform3fv(Kd_asignar, 1, &materialModelo->kd[0]);
-                    }
-
-                    if (Ks_asignar != -1) {
-                        glUniform3fv(Ks_asignar, 1, &materialModelo->ks[0]);
-                    }
-
-                    if (brillo_asignar != -1) {
-                        glUniform1f(brillo_asignar, materialModelo->brillo);
-                    }
-
-                    if (hayQueBorrarMaterial) {
-                        delete materialModelo;
-                        materialModelo = nullptr;
-                    }
-                }
-
-                //En cualquier caso, hay que elegir entre color de material o de textura
-                GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
-                if (subrutinaMaterial_O_Textura == -1)
-                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de material/textura");
-                GLuint idMaterial_O_Textura = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaMaterial_Textura.c_str());
-                if (idMaterial_O_Textura == -1)
-                    throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de material/textura");
-
-                indices[subrutinaMaterial_O_Textura]  = idMaterial_O_Textura;
-                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
-
             }
 
         } else {
             //Shader desconocido: no se envían uniforms
         }
     }
+
+
+    /**
+     * Función encargada de asignar las subrutinas que necesite el shader program de cada práctica en concreto para el modelo
+     *
+     * Se pasan las luces de forma opcional según si se van a usar subrutinas de las distintas estrategias
+     */
+    void Renderer::controlar_subrutinas_modelo(Modelo* modelo_usado, Luz* luz_subrutinaLuz) const {
+
+        //---------------------------------------------
+        //                  PAG 07
+        //---------------------------------------------
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag07") {
+
+            std::string nombreSubrutina = "colorMalla";     //Por defecto se escogerá la subrutina de malla
+
+            if (_modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE) {
+                nombreSubrutina = "colorMaterial";
+            }
+
+            //   PAG 07 (subrutina entre malla o material)
+            //Uniforms del fragment shader (subrutinas) --> Voy a hacer el proceso completo (aunque no haga falta) para
+            //tener el modelo mental
+
+            //Este es el hueco que ocupa la subrutina en el vector que usará glUniformSubroutinesuiv
+            GLint subrutinaMalla_O_Difuso  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaODifuso" );
+
+            //Este es el índice de la función elegida para la subrutina (que se pondrá en el hueco del vector de antes)
+            GLuint id_Malla_O_Difuso = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
+
+            //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+            GLuint indices[1];
+            indices[subrutinaMalla_O_Difuso]  = id_Malla_O_Difuso;
+            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
+
+        }
+
+
+        //---------------------------------------------
+        //                  PAG 08
+        //---------------------------------------------
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08") {
+
+            //---------------------------------------------
+            //    PAG 08 (gestión de subrutina de color fijo) --> Si no hay luces o está la malla seleccionada
+            //---------------------------------------------
+
+            GLint tam = 0;
+            glGetProgramStageiv ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam );
+            GLuint indices[tam];
+            std::string nombreSubrutina = "colorFijo";
+
+            GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
+
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
+
+                if (subrutinaMalla_O_Luz == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina");
+                GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
+                if (id_Malla_O_Luz == -1)
+                    throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina");
+
+                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
+                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
+
+            }
+
+            //---------------------------------------------
+            //    PAG 08 (gestión de material)
+            //---------------------------------------------
+            else {
+                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV()).c_str());
+                if (id_tipoLuz == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
+
+                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                indices[subrutinaMalla_O_Luz]  = id_tipoLuz;
+                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+            }
+        }
+
+
+        //---------------------------------------------
+        //                  PAG 09
+        //---------------------------------------------
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+
+            //---------------------------------------------
+            //    PAG 09 (gestión de subrutina de color fijo y color de textura/material)
+            //---------------------------------------------
+
+            std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
+            std::string nombreSubrutinaLuz = "colorFijo";
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
+                nombreSubrutinaMaterial_Textura = "colorTextura";
+            }
+
+            //Sacamos cuantas subrutinas hay (para preparar el vector)
+            GLint tam = 0;
+            glGetProgramStageiv ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam );
+            GLuint indices[tam];
+
+            GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
+
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
+
+                if (subrutinaMalla_O_Luz == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
+                GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaLuz.c_str());
+                if (id_Malla_O_Luz == -1)
+                    throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de luz");
+
+                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
+                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+
+            }
+
+            //---------------------------------------------
+            //    PAG 09 (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
+            //---------------------------------------------
+            else {
+                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV()).c_str());
+                if (id_tipoLuz == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
+
+                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                indices[subrutinaMalla_O_Luz]  = id_tipoLuz;
+            }
+
+            //En cualquier caso, hay que elegir entre color de material o de textura
+            GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
+            if (subrutinaMaterial_O_Textura == -1)
+                throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de material/textura");
+            GLuint idMaterial_O_Textura = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaMaterial_Textura.c_str());
+            if (idMaterial_O_Textura == -1)
+                throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de material/textura");
+
+            indices[subrutinaMaterial_O_Textura]  = idMaterial_O_Textura;
+            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+
+        }
+    }
+
 
     /**
      * Función OpenGL para redimensionar ventana
@@ -740,6 +704,9 @@ namespace PAG {
                                 float z = distribucion(_genRandomPos);
 
                                 Modelo *modelo = new Modelo(nombreModelo, rutaModelo.c_str(), nombreShader, {x,y,z});
+
+                                _modoVisualizacion = MODELOS_CON_TEXTURA;
+                                modelo->asignarTextura(new Textura("t1", "texturas/dado.png"));
 
                                 std::cout << "Se ha añadido un nuevo modelo: " << nombreModelo << std::endl;
 

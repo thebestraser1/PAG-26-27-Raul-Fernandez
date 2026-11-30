@@ -41,7 +41,7 @@ namespace PAG {
      * Función para aplicar la luz independientemente de su tipo
      * @param sp
      */
-    void PAG::Luz::aplicarLuz(ShaderProgram* sp, glm::mat4 matrizV) const {
+    std::string PAG::Luz::aplicarLuz(ShaderProgram* sp, glm::mat4 matrizV) const {
 
         PropiedadesLuz propiedades_a_aplicar = PropiedadesLuz();
         if (!_encendida) {
@@ -61,7 +61,7 @@ namespace PAG {
 
         int indice_tipo_luz = static_cast<int>(_tipoLuz);
 
-        _aplicadores[indice_tipo_luz]->aplicarLuz(propiedades_a_aplicar, *sp, matrizV);
+        return _aplicadores[indice_tipo_luz]->aplicarLuz(propiedades_a_aplicar, *sp, matrizV);
     }
 
 
@@ -122,22 +122,10 @@ namespace PAG {
     /**
      * Luz ambiental
      */
-    void LuzAmbiental_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string LuzAmbiental_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
         std::string nombreSubrutina = "luzAmbiental";
         asignarPropiedadesAShader(p, sp, matrizV);
-
-        //---------------------------------------------
-        //   PAG 08 (subrutinas de luz)
-        //---------------------------------------------
-        if (sp.nombre_shader() == "pag08") {
-            GLint subrutinaLuz  = glGetSubroutineUniformLocation ( sp.id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
-            GLuint id_subrutinaAmbiental = glGetSubroutineIndex ( sp.id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
-
-            //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-            GLuint indices[1];
-            indices[subrutinaLuz]  = id_subrutinaAmbiental;
-            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
-        }
+        return nombreSubrutina;
     }
 
 
@@ -145,71 +133,30 @@ namespace PAG {
     /**
      * Luz puntual
      */
-    void LuzPuntual_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string LuzPuntual_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
         std::string nombreSubrutina = "luzPuntual";
         asignarPropiedadesAShader(p, sp, matrizV);
-
-        //---------------------------------------------
-        //   PAG 08 (subrutinas de luz)
-        //---------------------------------------------
-        if (sp.nombre_shader() == "pag08") {
-            GLint subrutinaLuz  = glGetSubroutineUniformLocation ( sp.id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
-            GLuint id_subrutinaLuzPuntual = glGetSubroutineIndex ( sp.id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
-
-            //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-            GLuint indices[1];
-            indices[subrutinaLuz]  = id_subrutinaLuzPuntual;
-            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
-        }
+        return nombreSubrutina;
     }
 
 
     /**
      * Luz direccional
      */
-    void LuzDireccional_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string LuzDireccional_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
         std::string nombreSubrutina = "luzDireccional";
         asignarPropiedadesAShader(p, sp, matrizV);
-
-        //---------------------------------------------
-        //   PAG 08 (subrutinas de luz)
-        //---------------------------------------------
-        if (sp.nombre_shader() == "pag08") {
-            GLint subrutinaLuz  = glGetSubroutineUniformLocation ( sp.id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
-            GLuint id_subrutinaLuzDireccional = glGetSubroutineIndex ( sp.id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
-
-            //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-            GLuint indices[1];
-            indices[subrutinaLuz]  = id_subrutinaLuzDireccional;
-            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
-        }
+        return nombreSubrutina;
     }
 
 
     /**
      * Foco de luz
      */
-    void Foco_de_Luz_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string Foco_de_Luz_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
         std::string nombreSubrutina = "focoLuz";
         asignarPropiedadesAShader(p, sp, matrizV);
-
-        //---------------------------------------------
-        //   PAG 08 (subrutinas de luz)
-        //---------------------------------------------
-        if (sp.nombre_shader() == "pag08") {
-            GLint subrutinaLuz  = glGetSubroutineUniformLocation ( sp.id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
-            GLuint id_subrutinaFoco = glGetSubroutineIndex ( sp.id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
-
-            //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-            GLuint indices[1];
-            indices[subrutinaLuz]  = id_subrutinaFoco;
-            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
-        }
+        return nombreSubrutina;
     }
-
-
-
-
-
 
 } // PAG

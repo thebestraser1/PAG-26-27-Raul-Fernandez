@@ -93,6 +93,7 @@ namespace PAG {
 
     private:
         void controlar_uniforms_modelo(Modelo *modelo_usado) const;
+        void controlar_subrutinas_modelo(Modelo *modelo_usado, Luz *subrutinaLuz = nullptr) const;
         bool comprobar_modelos_mismo_nombre(const std::string& nombreModelo);
         bool comprobar_materiales_mismo_nombre(const std::string &nombreMaterial);
         void borrar_modelo_por_nombre(const std::string& nombreModelo);

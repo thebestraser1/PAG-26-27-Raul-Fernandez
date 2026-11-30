@@ -7,6 +7,7 @@
 #include "glad/glad.h"
 #include "lodepng.h"
 #include <stdexcept>
+#include <iostream>
 #include <string>
 #include <vector>
 

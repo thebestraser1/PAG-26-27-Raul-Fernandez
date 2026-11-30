@@ -64,6 +64,8 @@ namespace PAG {
         glTexImage2D ( GL_TEXTURE_2D, 0, GL_RGBA, ancho, alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, (GLvoid*) imagen.data() );
 
         glGenerateMipmap ( GL_TEXTURE_2D );
+
+        std::cout << "Textura " << nombre << " cargada correctamente" << std::endl;
     }
 
 
@@ -77,5 +79,7 @@ namespace PAG {
             glDeleteTextures(1, &_idTextura);
             _idTextura = -1;
         }
+
+        std::cout << "Textura " << nombre << " borrada correctamente" << std::endl;
     }
 } // PAG

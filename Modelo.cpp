@@ -167,11 +167,7 @@ namespace PAG {
     void Modelo::Dibujar() {
 
         if (tieneTextura()) {
-            GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreador" );
-            glUniform1i ( posicion, 0 );
-
-            glActiveTexture ( GL_TEXTURE0 );
-            glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );
+            asignar_uniforms_textura();
         }
 
         glBindVertexArray(idVAO);
@@ -197,8 +193,8 @@ namespace PAG {
     /**
      * Función para asignar un material al modelo
      */
-    void Modelo::asignarMaterial(Material* material) {
-        _material = material;
+    void Modelo::asignarMaterial(Material* textura) {
+        _material = textura;
     }
 
     /**
@@ -208,12 +204,67 @@ namespace PAG {
         _material = nullptr;
     }
 
+    Material* Modelo::obtenerMaterial() const {
+        return _material;
+    }
 
     /**
      * Función para obtener el material del modelo
      */
-    Material* Modelo::obtenerMaterial() const {
-        return _material;
+    void Modelo::asignar_uniforms_material() const {
+
+        Material* materialModelo = _material;
+        bool hayQueBorrarMaterial = false;
+
+        if (materialModelo == nullptr) {
+            hayQueBorrarMaterial = true;
+            materialModelo = new Material("default", {0,0,0}, {0,0,0}, {0,0,0}, 1);
+        }
+
+        GLint Ka_asignar = glGetUniformLocation(_shader_modelo.id_sp(), "Ka");
+        GLint Kd_asignar = glGetUniformLocation(_shader_modelo.id_sp(), "Kd");
+        GLint Ks_asignar = glGetUniformLocation(_shader_modelo.id_sp(), "Ks");
+        GLint brillo_asignar = glGetUniformLocation(_shader_modelo.id_sp(), "brillo");
+
+        if (Ka_asignar != -1 ) {
+            glUniform3fv(Ka_asignar, 1, &materialModelo->ka[0]);
+        }
+
+        if (Kd_asignar != -1 ) {
+            glUniform3fv(Kd_asignar, 1, &materialModelo->kd[0]);
+        }
+
+        if (Ks_asignar != -1) {
+            glUniform3fv(Ks_asignar, 1, &materialModelo->ks[0]);
+        }
+
+        if (brillo_asignar != -1) {
+            glUniform1f(brillo_asignar, materialModelo->brillo);
+        }
+
+        if (hayQueBorrarMaterial) {
+            delete materialModelo;
+            materialModelo = nullptr;
+        }
+    }
+
+    /**
+     * Función para asignar la textura
+     * @param textura
+     */
+    void Modelo::asignarTextura(Textura* textura) {
+        _textura = textura;
+    }
+
+    /**
+     * Asignar uniform (sampler) para dibujar la textura
+     */
+    void Modelo::asignar_uniforms_textura() const {
+        GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreador" );
+        glUniform1i ( posicion, 0 );
+
+        glActiveTexture ( GL_TEXTURE0 );
+        glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );
     }
 
     /**
@@ -221,5 +272,12 @@ namespace PAG {
      */
     bool Modelo::tieneTextura() {
         return _textura != nullptr;
+    }
+
+    /**
+     * Función para eliminar la asignación de textura que tiene el modelo (no elimina la textura)
+     */
+    void Modelo::eliminarTextura() {
+        _textura = nullptr;
     }
 } // PAG

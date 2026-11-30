@@ -46,35 +46,35 @@ namespace PAG {
     public:
         AplicadorLuz () = default;
         virtual ~AplicadorLuz() = default;
-        virtual void aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) = 0;
+        virtual std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) = 0;
     };
 
 
 
     class LuzAmbiental_Aplicador : public AplicadorLuz {
     public:
-        void aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
     };
 
 
 
     class LuzPuntual_Aplicador : public AplicadorLuz {
     public:
-        void aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
     };
 
 
 
     class LuzDireccional_Aplicador : public AplicadorLuz {
     public:
-        void aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
     };
 
 
 
     class Foco_de_Luz_Aplicador : public AplicadorLuz {
     public:
-        void aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
     };
 
 
@@ -95,7 +95,7 @@ namespace PAG {
         Luz(const std::string &nombre, PropiedadesLuz p_iniciales, TipoLuz t_luz);
         ~Luz();
 
-        void aplicarLuz(ShaderProgram *sp, glm::mat4 matrizV) const;
+        std::string aplicarLuz(ShaderProgram *sp, glm::mat4 matrizV) const;
         void encendida_apagada();
     };
 

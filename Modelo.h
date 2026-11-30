@@ -67,20 +67,29 @@ namespace PAG {
 
         Modelo(const std::string& nombreModelo, const char *rutaOBJ, const std::string &rutaShader, glm::vec3 posicionInicial);
         ~Modelo();
+
         ShaderProgram* getShaderModelo();
         glm::mat4 getMatrizModelado() const;
+
         void Dibujar();
+
         void aplicarTransformacion(TipoAccionModelo tipo_transformacion, const glm::mat4 &transformacion);
-        void asignarMaterial(Material* material);
-        void eliminarMaterial();
+
+        void asignarMaterial(Material* textura);
         Material* obtenerMaterial() const;
+        void asignar_uniforms_material() const;
+        void eliminarMaterial();
+
+        void asignarTextura(Textura *textura);
         bool tieneTextura();
+        void eliminarTextura();
 
     private:
         bool cargar_shader_program(std::string ruta);
         bool cargar_modelo(std::string ruta);
         void procesarMalla(aiMesh *mesh);
         void creaVAO(std::vector<glm::vec3> vertices, std::vector<glm::vec3> normales, std::vector<unsigned int> indices);
+        void asignar_uniforms_textura() const;
 
 
 
