@@ -18,6 +18,7 @@ out salidaVS
 {
  vec3 posicionV;
  vec3 normalV;
+ vec2 cTexturaV;
 } salida;
 
 void main ()

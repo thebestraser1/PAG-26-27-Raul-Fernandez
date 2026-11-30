@@ -127,6 +127,6 @@ vec3 focoLuz(vec3 colorDePartida) {
 
 void main ()
 {
-    colorElegido = uniformEleccionColor();
+    vec3 colorElegido = uniformEleccionColor();
     colorFragmento = vec4(colorMallaOLuz(colorElegido), 1.0);
 }

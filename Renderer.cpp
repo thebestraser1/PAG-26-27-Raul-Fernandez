@@ -274,7 +274,11 @@ namespace PAG {
                     || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
 
                     GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
+                    if (subrutinaMalla_O_Luz == -1)
+                        throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina");
                     GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
+                    if (id_Malla_O_Luz == -1)
+                        throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina");
 
                     //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
                     GLuint indices[1];
@@ -332,23 +336,89 @@ namespace PAG {
             if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
 
                 //---------------------------------------------
-                //    PAG 09 (gestión de subrutina de color fijo) --> Si no hay luces o está la malla seleccionada
+                //    PAG 09 (gestión de subrutina de color fijo y color de textura/material)
                 //---------------------------------------------
 
+                std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
                 std::string nombreSubrutinaLuz = "colorFijo";
+                if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA) {
+                    nombreSubrutinaMaterial_Textura = "colorTextura";
+                }
+
+                //Sacamos cuantas subrutinas hay (para preparar el vector)
+                GLint tam = 0;
+                glGetProgramStageiv ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam );
+                GLuint indices[tam];
+
 
                 if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
                     || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
 
                     GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
+                    if (subrutinaMalla_O_Luz == -1)
+                        throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
                     GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaLuz.c_str());
+                    if (id_Malla_O_Luz == -1)
+                        throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de luz");
 
                     //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
-                    GLuint indices[1];
                     indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
-                    glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
+                    glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
 
+                }
+
+                //---------------------------------------------
+                //    PAG 09 (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
+                //---------------------------------------------
+                else {
+                    bool hayQueBorrarMaterial = false;
+                    Material* materialModelo = nullptr;
+
+                    materialModelo = modelo_usado->obtenerMaterial();
+
+                    if (materialModelo == nullptr) {
+                        hayQueBorrarMaterial = true;
+                        materialModelo = new Material("default", {0,0,0}, {0,0,0}, {0,0,0}, 1);
                     }
+
+                    GLint Ka_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ka");
+                    GLint Kd_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Kd");
+                    GLint Ks_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "Ks");
+                    GLint brillo_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "brillo");
+
+                    if (Ka_asignar != -1 ) {
+                        glUniform3fv(Ka_asignar, 1, &materialModelo->ka[0]);
+                    }
+
+                    if (Kd_asignar != -1 ) {
+                        glUniform3fv(Kd_asignar, 1, &materialModelo->kd[0]);
+                    }
+
+                    if (Ks_asignar != -1) {
+                        glUniform3fv(Ks_asignar, 1, &materialModelo->ks[0]);
+                    }
+
+                    if (brillo_asignar != -1) {
+                        glUniform1f(brillo_asignar, materialModelo->brillo);
+                    }
+
+                    if (hayQueBorrarMaterial) {
+                        delete materialModelo;
+                        materialModelo = nullptr;
+                    }
+                }
+
+                //En cualquier caso, hay que elegir entre color de material o de textura
+                GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
+                if (subrutinaMaterial_O_Textura == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de material/textura");
+                GLuint idMaterial_O_Textura = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaMaterial_Textura.c_str());
+                if (idMaterial_O_Textura == -1)
+                    throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de material/textura");
+
+                indices[subrutinaMaterial_O_Textura]  = idMaterial_O_Textura;
+                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+
             }
 
         } else {
