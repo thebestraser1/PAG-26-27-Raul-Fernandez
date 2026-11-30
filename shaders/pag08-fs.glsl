@@ -28,10 +28,9 @@ out vec4 colorFragmento;
 
 /* SUBRUTINAS DE ILUMINACIÓN*/
 subroutine vec3 fCalcularColor();
-
 subroutine uniform fCalcularColor colorMallaOLuz;
 
-/* Subrutina para asignar color de malla (negro por defecto)*/
+/* Subrutina para asignar color de malla o sin luz (negro por defecto)*/
 subroutine ( fCalcularColor )
 vec3 colorFijo ()
 {
