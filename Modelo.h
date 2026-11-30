@@ -33,7 +33,8 @@ namespace PAG {
     //RELLENOS = 1, ALAMBRE = 0
     enum ModoVisualizacion {
         MODELOS_ALAMBRE,
-        MODELOS_RELLENOS
+        MODELOS_RELLENOS,
+        MODELOS_CON_TEXTURA
     };
 
 

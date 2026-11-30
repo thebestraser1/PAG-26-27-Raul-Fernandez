@@ -102,10 +102,10 @@ namespace PAG {
         glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //Limpia el buffer actual
 
-        if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS) {
-            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-        }else if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) {
+        if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) {
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        }else{
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         }
 
 
@@ -124,7 +124,7 @@ namespace PAG {
                         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
                     }
 
-                    if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS &&
+                    if (_modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE &&
                         modelo->getShaderModelo()->nombre_shader() == "pag08") {
 
                         luz->aplicarLuz(modelo->getShaderModelo(), _camara->getMatV());
@@ -153,11 +153,12 @@ namespace PAG {
 
 
         //---------------------------------------------
-        //           PAG 05, PAG 07 y PAG 08
+        //        PAG 05, PAG 07, PAG 08 y PAG 09
         //---------------------------------------------
         } else if (modelo_usado->getShaderModelo()->nombre_shader() == "pag05"
                    || modelo_usado->getShaderModelo()->nombre_shader() == "pag07"
-                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag08") {
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag08"
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
             //Uniforms del vertex_shader
 
             // En este caso, extraemos las matrices de modelado, visión y proyección
@@ -205,7 +206,7 @@ namespace PAG {
                 Material* materialModelo = nullptr;
                 std::string nombreSubrutina = "colorMalla";     //Por defecto se escogerá la subrutina de malla
 
-                if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS) {
+                if (_modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE) {
 
                     materialModelo = modelo_usado->obtenerMaterial();
                     nombreSubrutina = "colorMaterial";
@@ -270,7 +271,7 @@ namespace PAG {
                 std::string nombreSubrutina = "colorFijo";
 
                 if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
-                    || (_luces.empty() && _modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS)) {
+                    || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
 
                     GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
                     GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutina.c_str());
@@ -322,6 +323,32 @@ namespace PAG {
                         materialModelo = nullptr;
                     }
                 }
+            }
+
+            //TODO
+            //---------------------------------------------
+            //                  PAG 09
+            //---------------------------------------------
+            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+
+                //---------------------------------------------
+                //    PAG 09 (gestión de subrutina de color fijo) --> Si no hay luces o está la malla seleccionada
+                //---------------------------------------------
+
+                std::string nombreSubrutinaLuz = "colorFijo";
+
+                if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                    || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
+
+                    GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
+                    GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaLuz.c_str());
+
+                    //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                    GLuint indices[1];
+                    indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
+                    glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, 1, indices );
+
+                    }
             }
 
         } else {
@@ -569,9 +596,12 @@ namespace PAG {
 
                     int* modo_visualizacion = va_arg(args, int*);
 
-                    if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS) {
+                    if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA) {
+                        *modo_visualizacion = 2;
+                    }else if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS){
                         *modo_visualizacion = 1;
-                    }else {
+                    }
+                    else {
                         *modo_visualizacion = 0;
                     }
 
@@ -795,7 +825,10 @@ namespace PAG {
 
                     int *modoVisualizacion = va_arg(args, int*);
 
-                    if (*modoVisualizacion == 1) {
+                    if (*modoVisualizacion == 2) {
+                        _modoVisualizacion = ModoVisualizacion::MODELOS_CON_TEXTURA;
+                    }
+                    else if (*modoVisualizacion == 1) {
                         _modoVisualizacion = ModoVisualizacion::MODELOS_RELLENOS;
                     }else {
                         _modoVisualizacion = ModoVisualizacion::MODELOS_ALAMBRE;
