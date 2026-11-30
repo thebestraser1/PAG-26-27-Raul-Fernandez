@@ -165,6 +165,15 @@ namespace PAG {
      * Función para dibujar el VAO del modelo (cuando el Renderer lo necesite)
      */
     void Modelo::Dibujar() {
+
+        if (tieneTextura()) {
+            GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreador" );
+            glUniform1i ( posicion, 0 );
+
+            glActiveTexture ( GL_TEXTURE0 );
+            glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );
+        }
+
         glBindVertexArray(idVAO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
         glDrawElements(GL_TRIANGLES, _indices.size(), GL_UNSIGNED_INT, nullptr);
@@ -207,4 +216,10 @@ namespace PAG {
         return _material;
     }
 
+    /**
+     * Función para saber si el modelo tiene una textura asociada (y sobre eso pintarla)
+     */
+    bool Modelo::tieneTextura() {
+        return _textura != nullptr;
+    }
 } // PAG

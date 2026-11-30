@@ -114,26 +114,28 @@ namespace PAG {
                 glUseProgram(modelo->getShaderModelo()->id_sp());
                 controlar_uniforms_modelo(modelo);
 
-                bool primera = true;
-                for (Luz *luz : _luces) {
+                const bool sinLuces = (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) || _luces.empty();
 
-                    if (primera) {
-                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                        primera = false;
-                    }else {
-                        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-                    }
-
-                    if (_modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE &&
-                        modelo->getShaderModelo()->nombre_shader() == "pag08") {
-
-                        luz->aplicarLuz(modelo->getShaderModelo(), _camara->getMatV());
-                    }
+                if (sinLuces) {
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
                     modelo->Dibujar();
-                }
+                }else {
+                    bool primera = true;
+                    for (Luz *luz : _luces) {
 
-                if (_luces.empty()) {
-                    modelo->Dibujar();
+                        if (primera) {
+                            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                            primera = false;
+                        }else {
+                            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                        }
+
+                        if (modelo->getShaderModelo()->nombre_shader() == "pag08") {
+                            luz->aplicarLuz(modelo->getShaderModelo(), _camara->getMatV());
+                        }
+
+                        modelo->Dibujar();
+                    }
                 }
 
             }
@@ -341,7 +343,7 @@ namespace PAG {
 
                 std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
                 std::string nombreSubrutinaLuz = "colorFijo";
-                if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA) {
+                if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
                     nombreSubrutinaMaterial_Textura = "colorTextura";
                 }
 

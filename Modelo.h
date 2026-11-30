@@ -74,6 +74,7 @@ namespace PAG {
         void asignarMaterial(Material* material);
         void eliminarMaterial();
         Material* obtenerMaterial() const;
+        bool tieneTextura();
 
     private:
         bool cargar_shader_program(std::string ruta);
