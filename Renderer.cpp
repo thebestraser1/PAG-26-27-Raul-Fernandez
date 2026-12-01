@@ -111,33 +111,42 @@ namespace PAG {
 
         if (!_modelos.empty()) {
             for (Modelo *modelo: _modelos) {
-                glUseProgram(modelo->getShaderModelo()->id_sp());
-                controlar_uniforms_modelo(modelo);
+                try {
+                    glUseProgram(modelo->getShaderModelo()->id_sp());
+                    controlar_uniforms_modelo(modelo);
 
-                const bool sinLuces = (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) || _luces.empty();
+                    const bool sinLuces = (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) || _luces.empty();
 
-                if (sinLuces) {
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    controlar_subrutinas_modelo(modelo);
-                    modelo->Dibujar();
-                }else {
-                    bool primera = true;
-                    for (Luz *luz : _luces) {
-
-                        if (primera) {
-                            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                            primera = false;
-                        }else {
-                            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-                        }
-
-                        if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
-                            modelo->getShaderModelo()->nombre_shader() == "pag09") {
-                            controlar_subrutinas_modelo(modelo, luz);
-                        }
-
+                    if (sinLuces) {
+                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                        controlar_subrutinas_modelo(modelo);
                         modelo->Dibujar();
+                    }else {
+                        bool primera = true;
+                        for (Luz *luz : _luces) {
+
+                            if (primera) {
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                                primera = false;
+                            }else {
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                            }
+
+                            if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag09") {
+                                controlar_subrutinas_modelo(modelo, luz);
+                                }
+
+                            modelo->Dibujar();
+                        }
                     }
+                }catch (std::exception &e) {
+                    std::cout << "--------------------\n" << "EXCEPCIÓN inesperada al dibujar el modelo '"
+                            << modelo->_nombreModelo << "': " << e.what()
+                            << "\n--------------------\n" << std::endl;
+
+                    //Podría pasar que en mitad de las luces salte la excepción. Hay que dejar esto como estaba
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
                 }
 
             }
