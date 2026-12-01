@@ -275,6 +275,13 @@ namespace PAG {
     }
 
     /**
+     * Función para devolver textura
+     */
+    Textura* Modelo::obtenerTextura() {
+        return _textura;
+    }
+
+    /**
      * Función para eliminar la asignación de textura que tiene el modelo (no elimina la textura)
      */
     void Modelo::eliminarTextura() {

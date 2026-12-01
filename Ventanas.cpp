@@ -218,14 +218,23 @@ namespace PAG {
             }
 
             if (!_rutaModelo.empty()) {
-                ImGui::Text("Ruta de fichero:");
+                ImGui::Text("Nombre de fichero:");
                 _nombreModelo = _rutaModelo.substr(_rutaModelo.find_last_of("\\/") + 1);
                 ImGui::TextDisabled(_nombreModelo.c_str());
             }
 
             ImGui::Text("Nombre de fichero de shader:");
             ImGui::InputText("##TextoShader", &_nombreShader, ImGuiInputTextFlags_AutoSelectAll);
-            _botonCargaPresionado = ImGui::Button("Cargar");
+
+            if (!_rutaModelo.empty()) {
+                _botonCargaPresionado = ImGui::Button("Cargar");
+            }
+
+            if (_rutaModelo.empty()) {
+                ImGui::BeginDisabled();
+                ImGui::Button("Cargar");
+                ImGui::EndDisabled();
+            }
         }
 
         if (_botonCargaPresionado) {
@@ -655,8 +664,6 @@ namespace PAG {
     }
 
 
-
-
     /** -----------------------------
      *  VENTANA DE GESTIÓN DE MATERIALES
      *  -----------------------------
@@ -680,14 +687,11 @@ namespace PAG {
         ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
 
         if (ImGui::Begin("Gestion de materiales", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            if (ImGui::BeginTabBar("Mis_Pestanas"))
-            {
-
+            if (ImGui::BeginTabBar("Mis_Pestanas")) {
                 //--------------------
                 // Pestaña para añadir
                 //--------------------
-                if (ImGui::BeginTabItem("Añadir"))
-                {
+                if (ImGui::BeginTabItem("Añadir")) {
                     _accion_actual = TipoAccionMaterial::Anadir_material;
 
                     ImGui::Text("Nombre del material");
@@ -699,19 +703,20 @@ namespace PAG {
                     ImGui::Text("Especular (Ks)");
                     ImGui::ColorEdit3("##Especular (Ks)", &_colorEspecular_anadir[0]);
                     ImGui::Text("Brillo");
-                    ImGui::SliderFloat("##Brillo (shininess)", &_brillo_anadir,1.0f,20.0f,"%.1f");
+                    ImGui::SliderFloat("##Brillo (shininess)", &_brillo_anadir, 1.0f, 20.0f, "%.1f");
 
                     if (ImGui::Button("Añadir") && !_nombre_material_anadir.empty()) {
                         _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, false, &_accion_actual,
-                                                   _nombre_material_anadir.c_str(), &_colorAmbiental_anadir, &_colorDifuso_anadir,
+                                                   _nombre_material_anadir.c_str(), &_colorAmbiental_anadir,
+                                                   &_colorDifuso_anadir,
                                                    &_colorEspecular_anadir, &_brillo_anadir);
 
                         //Devolvemos las variables a 0
                         _nombre_material_anadir = "";
 
-                        _colorAmbiental_anadir = {0,0,0};
-                        _colorDifuso_anadir = {0,0,0};
-                        _colorEspecular_anadir = {0,0,0};
+                        _colorAmbiental_anadir = {0, 0, 0};
+                        _colorDifuso_anadir = {0, 0, 0};
+                        _colorEspecular_anadir = {0, 0, 0};
 
                         _brillo_anadir = 1.0f;
                     }
@@ -723,23 +728,21 @@ namespace PAG {
                 //-------------------------------
                 //Pestaña para modificar o borrar
                 //-------------------------------
-                if (ImGui::BeginTabItem("Modificar"))
-                {
-
+                if (ImGui::BeginTabItem("Modificar")) {
                     //Recuperamos los materiales que tenga el Renderer (por puntero para que las actualizaciones
                     //se hagan en tiempo real en la ventana)
-                    std::vector<Material*> materiales;
+                    std::vector<Material *> materiales;
                     std::vector<const char *> nombreMateriales;
                     bool estoy_pidiendo_materiales = true;
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales, &materiales);
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales,
+                                               &materiales);
 
 
                     //Buscamos si existe el nombre que se tenía
                     bool nombreSigueExistiendo = false;
 
-                    for (Material* material : materiales) {
-
+                    for (Material *material: materiales) {
                         if (material->nombre == _nombreMaterialSeleccionado) {
                             nombreSigueExistiendo = true;
                         }
@@ -755,16 +758,15 @@ namespace PAG {
                     }
 
                     if (!materiales.empty()) {
-
                         ImGui::Text("Tus materiales: ");
-                        if (ImGui::Combo("##Material seleccionado", &_indiceMaterialSeleccionado, nombreMateriales.data(),
-                                     (int) materiales.size())) {
-
+                        if (ImGui::Combo("##Material seleccionado", &_indiceMaterialSeleccionado,
+                                         nombreMateriales.data(),
+                                         (int) materiales.size())) {
                             //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
                             _nombreMaterialSeleccionado = materiales[_indiceMaterialSeleccionado]->nombre;
                         }
 
-                        if (_indiceMaterialSeleccionado != -1 ) {
+                        if (_indiceMaterialSeleccionado != -1) {
                             ImGui::Text("Ambiental (Ka)");
                             ImGui::ColorEdit3("##Ambiental (Ka)", &materiales[_indiceMaterialSeleccionado]->ka[0]);
                             ImGui::Text("Difusa (Kd)");
@@ -772,18 +774,18 @@ namespace PAG {
                             ImGui::Text("Especular (Ks)");
                             ImGui::ColorEdit3("##Especular (Ks)", &materiales[_indiceMaterialSeleccionado]->ks[0]);
                             ImGui::Text("Brillo");
-                            ImGui::SliderFloat("##Brillo (shininess)", &materiales[_indiceMaterialSeleccionado]->brillo,1.0f,20.0f,"%.1f");
+                            ImGui::SliderFloat("##Brillo (shininess)", &materiales[_indiceMaterialSeleccionado]->brillo,
+                                               1.0f, 20.0f, "%.1f");
 
                             if (ImGui::Button("Borrar material")) {
                                 TipoAccionMaterial accion_borrar = TipoAccionMaterial::Borrar_material;
                                 _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, false, &accion_borrar,
                                                            materiales[_indiceMaterialSeleccionado]->nombre.c_str());
                             }
-                        }else{
-                            _indiceMaterialSeleccionado = 0;    //La primera iteración, que seleccione al menos el primero
+                        } else {
+                            _indiceMaterialSeleccionado = 0; //La primera iteración, que seleccione al menos el primero
                         }
-
-                    }else {
+                    } else {
                         ImGui::Text("     Añade algún material     ");
                         _indiceMaterialSeleccionado = -1;
                         _nombreMaterialSeleccionado = "";
@@ -797,8 +799,7 @@ namespace PAG {
                 //---------------------------------------------
                 //Pestaña para asignar el material a un modelo
                 //---------------------------------------------
-                if (ImGui::BeginTabItem("Asignar"))
-                {
+                if (ImGui::BeginTabItem("Asignar")) {
                     _accion_actual = TipoAccionMaterial::Asignar_material;
 
 
@@ -807,26 +808,27 @@ namespace PAG {
 
                     //Recuperamos los materiales que tenga el Renderer (por puntero para que las actualizaciones
                     //se hagan en tiempo real en la ventana)
-                    std::vector<Material*> materiales;
+                    std::vector<Material *> materiales;
                     std::vector<const char *> nombreMateriales;
                     bool estoy_pidiendo_materiales = true;
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales, &materiales);
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales,
+                                               &materiales);
 
-                    for (Material* material : materiales) {
+                    for (Material *material: materiales) {
                         nombreMateriales.push_back(material->nombre.c_str());
                     }
 
                     if (!materiales.empty()) {
                         ImGui::Text("Material seleccionado:               ");
 
-                        if (ImGui::Combo("##Material seleccionado", &_indiceMaterialSeleccionado, nombreMateriales.data(),
-                                     (int) materiales.size())) {
-
+                        if (ImGui::Combo("##Material seleccionado", &_indiceMaterialSeleccionado,
+                                         nombreMateriales.data(),
+                                         (int) materiales.size())) {
                             //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
                             _nombreMaterialSeleccionado = materiales[_indiceMaterialSeleccionado]->nombre;
                         }
-                    }else {
+                    } else {
                         ImGui::Text("   No existe ningún material   ");
                     }
 
@@ -836,7 +838,8 @@ namespace PAG {
                     std::vector<const char *> nombreModelos;
                     estoy_pidiendo_materiales = false;
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales, &nombreModelos);
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales,
+                                               &nombreModelos);
 
                     //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
                     bool nombreSigueExistiendo = false;
@@ -862,15 +865,14 @@ namespace PAG {
                             //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
                             _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
                         }
-                    }else {
+                    } else {
                         ImGui::Text("   No existe ningún modelo   ");
-                        _indiceModeloSeleccionado = -1;
-                        _nombreMaterialSeleccionado = "";
                     }
 
                     if (ImGui::Button("Asignar material") && !nombreMateriales.empty() && !nombreModelos.empty()) {
                         _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, false, &_accion_actual,
-                                                   _nombreMaterialSeleccionado.c_str(), _nombreModeloSeleccionado.c_str());
+                                                   _nombreMaterialSeleccionado.c_str(),
+                                                   _nombreModeloSeleccionado.c_str());
                     }
 
 
@@ -882,7 +884,6 @@ namespace PAG {
         }
         ImGui::End();
     }
-
 
 
     /** -----------------------------
@@ -912,7 +913,7 @@ namespace PAG {
 
             ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
 
-            int modoVisualizacion = 0;   // TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
+            int modoVisualizacion = 0; // TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
 
             _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, true, &modoVisualizacion);
 
@@ -935,7 +936,6 @@ namespace PAG {
         // Si la ventana no está desplegada, Begin devuelve false
         ImGui::End();
     }
-
 
 
     /**  -----------------------------
@@ -963,14 +963,11 @@ namespace PAG {
         ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
 
         if (ImGui::Begin("Gestion de luces", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            if (ImGui::BeginTabBar("Mis_Pestanas_luces"))
-            {
-
+            if (ImGui::BeginTabBar("Mis_Pestanas_luces")) {
                 //--------------------
                 // Pestaña para añadir
                 //--------------------
-                if (ImGui::BeginTabItem("Añadir"))
-                {
+                if (ImGui::BeginTabItem("Añadir")) {
                     _accion_actual = TipoAccionLuz::Anadir_luz;
 
                     //Este vector funciona porque he puesto el mismo orden que en el enum de Luz.h
@@ -1002,31 +999,32 @@ namespace PAG {
                     ImGui::InputFloat("##Gamma (foco)", &_propiedades_luz_nueva.gamma, 0.1f, 1.0f, "%.2f");
 
                     if (ImGui::Button("Añadir") && !_nombre_luz_anadir.empty()) {
-
                         //La dirección (d) no puede ser 0 en caso de una luz direccional o un foco
-                        if ((abs(_propiedades_luz_nueva.d[0]) <= 0.00001 && abs(_propiedades_luz_nueva.d[1]) <= 0.00001 &&
-                            abs(_propiedades_luz_nueva.d[2]) <= 0.00001) && (_tipo_luz_nueva == TipoLuz::Foco_de_Luz
-                                || _tipo_luz_nueva == TipoLuz::Luz_Direccional)) {
+                        if ((abs(_propiedades_luz_nueva.d[0]) <= 0.00001 && abs(_propiedades_luz_nueva.d[1]) <= 0.00001
+                             &&
+                             abs(_propiedades_luz_nueva.d[2]) <= 0.00001) && (_tipo_luz_nueva == TipoLuz::Foco_de_Luz
+                                                                              || _tipo_luz_nueva ==
+                                                                              TipoLuz::Luz_Direccional)) {
                             std::cout << "PRECAUCIÓN, la luz " << _nombre_luz_anadir << " es direccional o es un foco"
-                                                                                        "de luz y no tiene dirección"
-                            << std::endl;
+                                    "de luz y no tiene dirección"
+                                    << std::endl;
                         }
 
                         _renderer_listener->wakeUp(TipoVentana::V_Gestion_Luces, false, &_accion_actual,
-                                                   &_tipo_luz_nueva, _nombre_luz_anadir.c_str(), &_propiedades_luz_nueva);
+                                                   &_tipo_luz_nueva, _nombre_luz_anadir.c_str(),
+                                                   &_propiedades_luz_nueva);
 
                         //Devolvemos las variables a 0
                         _nombre_luz_anadir = "";
 
-                        _propiedades_luz_nueva.Ia = {0,0,0};
-                        _propiedades_luz_nueva.Id = {0,0,0};
-                        _propiedades_luz_nueva.Is = {0,0,0};
+                        _propiedades_luz_nueva.Ia = {0, 0, 0};
+                        _propiedades_luz_nueva.Id = {0, 0, 0};
+                        _propiedades_luz_nueva.Is = {0, 0, 0};
 
-                        _propiedades_luz_nueva.p = {0,0,0};
-                        _propiedades_luz_nueva.d = {0,0,0};
+                        _propiedades_luz_nueva.p = {0, 0, 0};
+                        _propiedades_luz_nueva.d = {0, 0, 0};
 
                         _propiedades_luz_nueva.gamma = 0.0f;
-
                     }
 
                     ImGui::EndTabItem();
@@ -1036,12 +1034,10 @@ namespace PAG {
                 //-------------------------------
                 //Pestaña para modificar o borrar
                 //-------------------------------
-                if (ImGui::BeginTabItem("Modificar"))
-                {
-
+                if (ImGui::BeginTabItem("Modificar")) {
                     //Recuperamos las luces que tenga el Renderer (por puntero para que las actualizaciones
                     //se hagan en tiempo real en la ventana)
-                    std::vector<Luz*> luces;
+                    std::vector<Luz *> luces;
                     std::vector<const char *> nombreLuces;
 
                     _renderer_listener->wakeUp(TipoVentana::V_Gestion_Luces, true, &luces);
@@ -1050,8 +1046,7 @@ namespace PAG {
                     //Buscamos si existe el nombre que se tenía
                     bool nombreSigueExistiendo = false;
 
-                    for (Luz* luz : luces) {
-
+                    for (Luz *luz: luces) {
                         if (luz->_nombre == _nombreLuzSeleccionada) {
                             nombreSigueExistiendo = true;
                         }
@@ -1067,17 +1062,14 @@ namespace PAG {
                     }
 
                     if (!luces.empty()) {
-
                         ImGui::Text("Tus luces: ");
                         if (ImGui::Combo("##Luz seleccionada", &_indiceLuzSeleccionada, nombreLuces.data(),
-                                     (int) luces.size())) {
-
+                                         (int) luces.size())) {
                             //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
                             _nombreLuzSeleccionada = luces[_indiceLuzSeleccionada]->_nombre;
                         }
 
-                        if (_indiceLuzSeleccionada != -1 ) {
-
+                        if (_indiceLuzSeleccionada != -1) {
                             ImGui::Text("Ambiental (Ia)");
                             ImGui::ColorEdit3("##Ambiental (Ia)", &luces[_indiceLuzSeleccionada]->_propiedades.Ia[0]);
                             ImGui::Text("Difusa (Id)");
@@ -1085,11 +1077,14 @@ namespace PAG {
                             ImGui::Text("Especular (Is)");
                             ImGui::ColorEdit3("##Especular (Is)", &luces[_indiceLuzSeleccionada]->_propiedades.Is[0]);
                             ImGui::Text("Posicion (p)");
-                            ImGui::DragFloat3("##Posicion (p)",&luces[_indiceLuzSeleccionada]->_propiedades.p[0],0.05f, 0.0f, 0.0f, "%.2f");
+                            ImGui::DragFloat3("##Posicion (p)", &luces[_indiceLuzSeleccionada]->_propiedades.p[0],
+                                              0.05f, 0.0f, 0.0f, "%.2f");
                             ImGui::Text("Direccion (d)");
-                            ImGui::DragFloat3("##Direccion (d)", &luces[_indiceLuzSeleccionada]->_propiedades.d[0], 0.05f, 0.0f, 0.0f, "%.2f");
+                            ImGui::DragFloat3("##Direccion (d)", &luces[_indiceLuzSeleccionada]->_propiedades.d[0],
+                                              0.05f, 0.0f, 0.0f, "%.2f");
                             ImGui::Text("Gamma (foco)");
-                            ImGui::DragFloat("##Gamma (foco)", &luces[_indiceLuzSeleccionada]->_propiedades.gamma, 0.05f, 0.0f, 0.0f, "%.2f");
+                            ImGui::DragFloat("##Gamma (foco)", &luces[_indiceLuzSeleccionada]->_propiedades.gamma,
+                                             0.05f, 0.0f, 0.0f, "%.2f");
 
                             //COMBO (lo he puesto abajo porque la interfaz creo que confunde ponerlo arriba
                             ImGui::Text("Tipos de luz: ");
@@ -1116,18 +1111,18 @@ namespace PAG {
 
                             //La etiqueta muestra si la luz está encendida o apagada
                             std::string etiqueta_boton_encender_apagar = "Luz encendida";
-                            if (!luces[_indiceLuzSeleccionada]->_encendida) etiqueta_boton_encender_apagar = "Luz apagada";
+                            if (!luces[_indiceLuzSeleccionada]->_encendida)
+                                etiqueta_boton_encender_apagar = "Luz apagada";
 
                             if (ImGui::Button(etiqueta_boton_encender_apagar.c_str())) {
                                 TipoAccionLuz accion_encender_apagar = TipoAccionLuz::Encender_apagar;
                                 _renderer_listener->wakeUp(TipoVentana::V_Gestion_Luces, false, &accion_encender_apagar,
                                                            luces[_indiceLuzSeleccionada]->_nombre.c_str());
                             }
-                        }else{
-                            _indiceLuzSeleccionada = 0;    //La primera iteración, que seleccione al menos el primero
+                        } else {
+                            _indiceLuzSeleccionada = 0; //La primera iteración, que seleccione al menos el primero
                         }
-
-                    }else {
+                    } else {
                         ImGui::Text("     Añade alguna luz     ");
                         _indiceLuzSeleccionada = -1;
                         _nombreLuzSeleccionada = "";
@@ -1141,5 +1136,217 @@ namespace PAG {
             }
         }
         ImGui::End();
+    }
+
+
+    /** -----------------------------
+     *  VENTANA DE GESTIÓN DE TEXTURAS
+     *  -----------------------------
+     */
+
+    /**
+     * Constructor de ventana
+     */
+    VentanaGestionTexturas::VentanaGestionTexturas(float x, float y, bool minimizada) {
+        this->pos_x = x;
+        this->pos_y = y;
+        this->minimizada = minimizada;
+
+        std::string carpetaModelos = "texturas";
+
+        //Buscador de modelos
+        _file_browser = ImGui::FileBrowser();
+        _file_browser.SetPwd(std::filesystem::current_path() / carpetaModelos);
+        _file_browser.SetTitle("Buscador de texturas .png");
+        _file_browser.SetTypeFilters({".png"});
+    }
+
+    /**
+     * Dibujar la ventana
+     */
+    void VentanaGestionTexturas::dibujar() {
+        //Posicion a dibujar y ventana minimizada
+        ImGui::SetNextWindowPos(ImVec2(pos_x, pos_y), ImGuiCond_Once);
+        ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(350, 0));   //Para que sea legible la ventana
+
+        if (ImGui::Begin("Gestion de texturas", nullptr)) {
+            if (ImGui::BeginTabBar("Mis_Pestanas")) {
+
+                //--------------------
+                // Pestaña para añadir
+                //--------------------
+                if (ImGui::BeginTabItem("Añadir")) {
+                    _accion_actual = TipoAccionTextura::Anadir_textura;
+                    ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+                    ImGui::Text("Directorio de textura:");
+
+                    if (ImGui::Button("Buscar Textura")) {
+                        _file_browser.Open();
+                    }
+
+                    if (!_rutaTextura.empty()) {
+                        ImGui::Text("Nombre de fichero:");
+                        _nombre_textura_anadir = _rutaTextura.substr(_rutaTextura.find_last_of("\\/") + 1);
+                        ImGui::TextDisabled(_nombre_textura_anadir.c_str());
+                        _botonCargaPresionado = ImGui::Button("Cargar");
+                    }
+
+                    if (_rutaTextura.empty()) {
+                        ImGui::BeginDisabled();
+                        ImGui::Button("Cargar");
+                        ImGui::EndDisabled();
+                    }
+
+                    if (_botonCargaPresionado) {
+                        std::cout << "Textura a cargar: " << _rutaTextura << std::endl;
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual, _nombre_textura_anadir.c_str(), _rutaTextura.c_str());
+                        _rutaTextura.clear();
+                        _nombre_textura_anadir.clear();
+                        _botonCargaPresionado = false;
+                    }
+
+                    ImGui::EndTabItem();
+                }
+
+                //--------------------
+                // Pestaña para borrar
+                //--------------------
+                if (ImGui::BeginTabItem("Borrar")) {
+                    _accion_actual = TipoAccionTextura::Borrar_textura;
+                    ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+                    //Duplico fragmento de código para el combo de texturas
+                    //-------------------------------------------------------
+
+                    //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                    //se hagan en tiempo real en la ventana)
+                    std::vector<Textura *> texturas;
+                    std::vector<const char *> nombreTexturas;
+                    bool estoy_pidiendo_textura = true;
+
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
+                                               &texturas);
+
+                    for (Textura *textura: texturas) {
+                        nombreTexturas.push_back(textura->nombre.c_str());
+                    }
+
+                    if (!texturas.empty()) {
+                        ImGui::Text("Textura a borrar:");
+
+                        if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                         nombreTexturas.data(),
+                                         (int) texturas.size())) {
+                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                            _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                                         }
+
+                        if (ImGui::Button("Borrar textura")) {
+                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
+                                                   _nombreTexturaSeleccionada.c_str());
+                        }
+
+                    } else {
+                        ImGui::Text("   No existe ninguna textura   ");
+                    }
+
+                    ImGui::EndTabItem();
+                }
+
+
+                //---------------------------------------------
+                //Pestaña para asignar la textura a un modelo
+                //---------------------------------------------
+                if (ImGui::BeginTabItem("Asignar")) {
+                    _accion_actual = TipoAccionTextura::Asignar_textura;
+
+
+                    //Duplico fragmento de código para el combo de texturas
+                    //-------------------------------------------------------
+
+                    //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                    //se hagan en tiempo real en la ventana)
+                    std::vector<Textura *> texturas;
+                    std::vector<const char *> nombreTexturas;
+                    bool estoy_pidiendo_textura = true;
+
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
+                                               &texturas);
+
+                    for (Textura *textura: texturas) {
+                        nombreTexturas.push_back(textura->nombre.c_str());
+                    }
+
+                    if (!texturas.empty()) {
+                        ImGui::Text("Textura seleccionada:               ");
+
+                        if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                         nombreTexturas.data(),
+                                         (int) texturas.size())) {
+                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                            _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                        }
+                    } else {
+                        ImGui::Text("   No existe ninguna textura   ");
+                    }
+
+                    //Duplico fragmento de código para la lista de modelos
+                    //-------------------------------------------------------
+
+                    std::vector<const char *> nombreModelos;
+                    estoy_pidiendo_textura = false;
+
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
+                                               &nombreModelos);
+
+                    //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
+                    bool nombreSigueExistiendo = false;
+
+                    for (int i = 0; i < nombreModelos.size(); i++) {
+                        if (nombreModelos[i] == _nombreModeloSeleccionado) {
+                            nombreSigueExistiendo = true;
+                        }
+                    }
+
+                    if (!nombreSigueExistiendo && !nombreModelos.empty()) {
+                        //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                        _indiceModeloSeleccionado = 0;
+                        _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                    }
+
+                    if (!nombreModelos.empty()) {
+                        ImGui::Text("Modelo seleccionado:               ");
+
+                        //La ejecución entra aquí solo cuando se ha cambiado el tipo de movimiento
+                        if (ImGui::Combo("##Modelo seleccionado", &_indiceModeloSeleccionado, nombreModelos.data(),
+                                         (int) nombreModelos.size())) {
+                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
+                            _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                        }
+                    } else {
+                        ImGui::Text("   No existe ningún modelo   ");
+                    }
+
+                    if (ImGui::Button("Asignar textura") && !nombreTexturas.empty() && !nombreModelos.empty()) {
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
+                                                   _nombreTexturaSeleccionada.c_str(),
+                                                   _nombreModeloSeleccionado.c_str());
+                    }
+
+                    ImGui::EndTabItem();
+                }
+                ImGui::EndTabBar();
+            }
+        }
+        ImGui::End();
+
+        _file_browser.Display();
+
+        if (_file_browser.HasSelected()) {
+            _rutaTextura = _file_browser.GetSelected().string();
+            _file_browser.ClearSelected();
+        }
     }
 }

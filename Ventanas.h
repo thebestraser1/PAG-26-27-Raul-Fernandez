@@ -188,6 +188,34 @@ namespace PAG {
         VentanaLuces(float x, float y, bool minimizada);
         void dibujar() override;
     };
+
+
+    /**
+     * Ventana de gestión de texturas (tiene operaciones CRUD)
+     */
+    class VentanaGestionTexturas : public Ventanas{
+
+        TipoAccionTextura _accion_actual = TipoAccionTextura::Anadir_textura;
+
+        //Atributos al añadir material nuevo
+        ImGui::FileBrowser _file_browser;
+        std::string _rutaTextura;
+        std::string _nombre_textura_anadir;
+        bool _botonCargaPresionado = false;
+
+        //Atributos para asignar textura
+        std::string _nombreTexturaSeleccionada;
+        int _indiceTexturaSeleccionada = -1;   //Indice equivalente al vector de materiales de Renderer.cpp
+
+        //Atributos para asignar a un modelo
+        std::string _nombreModeloSeleccionado;
+        int _indiceModeloSeleccionado = -1;   //Indice equivalente al vector de modelos de Renderer.cpp
+
+    public:
+        VentanaGestionTexturas(float x, float y, bool minimizada);
+        void dibujar() override;
+    };
+
 } // PAG
 
 #endif //PRACTICA1_VENTANA_H

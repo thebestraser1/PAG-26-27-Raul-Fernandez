@@ -21,7 +21,8 @@ namespace PAG {
         V_Trasformaciones_Modelos,
         V_Gestion_Materiales,
         V_Visualizacion_Modelos,
-        V_Gestion_Luces
+        V_Gestion_Luces,
+        V_Gestion_Texturas
     };
 
 

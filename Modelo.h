@@ -82,6 +82,7 @@ namespace PAG {
 
         void asignarTextura(Textura *textura);
         bool tieneTextura();
+        Textura *obtenerTextura();
         void eliminarTextura();
 
     private:

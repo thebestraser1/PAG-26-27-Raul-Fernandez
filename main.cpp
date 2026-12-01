@@ -244,6 +244,7 @@ int main() {
     auto *ventana_materiales = new PAG::VentanaGestionMateriales(10,190, true);
     auto *ventana_modo_modelos = new PAG::VentanaVisualizModelos(10,220, true);
     auto *ventana_gestion_luces = new PAG::VentanaLuces(10,250, true);
+    auto *ventana_gestion_texturas = new PAG::VentanaGestionTexturas(10,280, true);
 
     std::vector<PAG::Ventanas*> ventanas = {
         ventana_mensajes,
@@ -254,7 +255,8 @@ int main() {
         ventana_trasformaciones_modelos,
         ventana_materiales,
         ventana_modo_modelos,
-        ventana_gestion_luces
+        ventana_gestion_luces,
+        ventana_gestion_texturas
     };
 
     //Añadimos que el Renderer esté pendiente de los cambios en estas ventanas

@@ -656,6 +656,29 @@ namespace PAG {
                     va_end(args);
                     break;
                 }
+
+                case TipoVentana::V_Gestion_Texturas: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    bool* esta_pidiendo_texturas = va_arg(args, bool*);
+
+                    if (esta_pidiendo_texturas) {
+                        std::vector<Textura*>* texturas = va_arg(args, std::vector<Textura*>*);
+                        for (Textura* textura : _texturas) {
+                            texturas->push_back(textura);
+                        }
+                    }else {
+                        std::vector<const char*>* nombresModelos = va_arg(args, std::vector<const char*>*);
+                        nombresModelos->clear();
+                        for (Modelo* modelo : _modelos) {
+                            nombresModelos->push_back(modelo->_nombreModelo.c_str());
+                        }
+                    }
+
+                    va_end(args);
+                    break;
+                }
                 default: ;
             }
 
@@ -913,12 +936,82 @@ namespace PAG {
                             std::string nombreLuz(va_arg(args, char*));
 
                             Luz* luz_encender_apagar = obtener_luz_por_nombre(nombreLuz);
-                            luz_encender_apagar->encendida_apagada();
+                            if (luz_encender_apagar != nullptr) {
+                                luz_encender_apagar->encendida_apagada();
+                            }
 
                             break;
                         }
                         default:;
                     }
+                    va_end(args);
+                    break;
+                }
+
+                case TipoVentana::V_Gestion_Texturas: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    PAG::TipoAccionTextura* tipo_accion = va_arg(args, PAG::TipoAccionTextura*);
+
+                    switch (*tipo_accion) {
+                        case (TipoAccionTextura::Anadir_textura): {
+                            //Atributos de la textura
+                            std::string nombreTextura(va_arg(args, char*));
+                            std::string rutaTextura(va_arg(args, char*));
+
+                            //Añadimos la textura (si el nombre no existe)
+                            if (comprobar_texturas_mismo_nombre(nombreTextura)) {
+                                try {
+                                    _texturas.push_back(new Textura(nombreTextura, rutaTextura));
+                                    std::cout << "Se ha añadido una nueva textura: " << nombreTextura << std::endl;
+                                }catch (std::runtime_error e) {
+                                    std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "Error en textura: " << e.what() <<
+                                        "\n--------------------\n" << std::endl;
+                                }
+                            }else {
+                                std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "Ya hay una textura con el nombre: " << nombreTextura <<
+                                        "\n--------------------\n" << std::endl;
+                            }
+                            break;
+                        }
+                        case TipoAccionTextura::Borrar_textura: {
+
+                            std::string nombreTextura(va_arg(args, char*));
+
+                            desasignarTexturaModelos(nombreTextura);
+                            borrar_textura_por_nombre(nombreTextura);
+
+                            break;
+                        }
+
+                        case TipoAccionTextura::Asignar_textura: {
+
+                            std::string nombreTextura_asignar(va_arg(args, char*));
+                            std::string nombreModelo_asignar(va_arg(args, char*));
+
+                            Textura* textura_asignar = obtener_textura_por_nombre(nombreTextura_asignar);
+                            Modelo* modelo_asignar = obtener_modelo_por_nombre(nombreModelo_asignar);
+
+                            if (textura_asignar != nullptr && modelo_asignar != nullptr) {
+                                modelo_asignar->asignarTextura(textura_asignar);
+                                std::cout << "Se ha asignado la textura: " << nombreTextura_asignar <<
+                                            " a el modelo " << nombreModelo_asignar << std::endl;
+                            }else {
+                                std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "El nombre de la textura o del modelo no existen para su asignación. Estos son: "
+                                        << nombreTextura_asignar << " <--> " << nombreModelo_asignar <<
+                                        "\n--------------------\n" << std::endl;
+                            }
+
+                            break;
+                        }
+                    }
+
+                    va_end(args);
+                    break;
                 }
                 default: ;
             }
@@ -1064,5 +1157,60 @@ namespace PAG {
         }
 
         return nullptr;
+    }
+
+
+
+    /**
+     * Función para obtener una textura por nombre
+     */
+    void Renderer::desasignarTexturaModelos(const std::string &nombreTextura) const {
+        for (Modelo* _modelo : _modelos) {
+            if (_modelo->tieneTextura() && _modelo->obtenerTextura()->nombre == nombreTextura) {
+                _modelo->eliminarTextura();
+            }
+        }
+    }
+
+    /**
+     * Función para borrar una textura por nombre
+     */
+    void Renderer::borrar_textura_por_nombre(const std::string &nombreTextura) {
+        for (int i=0; i<_texturas.size(); i++) {
+            if (_texturas[i]->nombre == nombreTextura) {
+                delete _texturas[i];
+                _texturas[i] = nullptr;
+                _texturas.erase(_texturas.begin() + i);
+
+                std::cout << "Se ha borrado la textura " << nombreTextura << std::endl;
+                return;
+            }
+        }
+    }
+
+    /**
+     * Función para obtener una textura por nombre
+     */
+    Textura *Renderer::obtener_textura_por_nombre(const std::string &nombreTextura) const {
+        for (Textura * _textura : _texturas) {
+            if (_textura->nombre == nombreTextura) {
+                return _textura;
+            }
+        }
+
+        return nullptr;
+    }
+
+
+    /**
+     * Función para comprobar si ya hay una textura con un nombre determinado
+     */
+    bool Renderer::comprobar_texturas_mismo_nombre(const std::string& nombreTextura) {
+        for (Textura *textura: _texturas) {
+            if (textura->nombre == nombreTextura) {
+                return false;
+            }
+        }
+        return true;
     }
 } // PAG

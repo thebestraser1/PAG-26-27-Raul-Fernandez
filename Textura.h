@@ -13,6 +13,15 @@
 
 
 namespace PAG {
+
+    enum TipoAccionTextura {
+        Anadir_textura,
+        Borrar_textura,
+        Asignar_textura
+    };
+
+
+
     class Textura {
     public:
         std::string nombre;

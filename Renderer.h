@@ -104,6 +104,10 @@ namespace PAG {
         bool comprobar_luces_mismo_nombre(const std::string &nombreLuz) const;
         void borrar_luz_por_nombre(const std::string &nombre_luz);
         Luz* obtener_luz_por_nombre(const std::string &nombreLuz) const;
+        bool comprobar_texturas_mismo_nombre(const std::string &nombreTextura);
+        void desasignarTexturaModelos(const std::string &nombreTextura) const;
+        void borrar_textura_por_nombre(const std::string &nombreTextura);
+        Textura* obtener_textura_por_nombre(const std::string &nombreTextura) const;
     };
 } // PAG
 
