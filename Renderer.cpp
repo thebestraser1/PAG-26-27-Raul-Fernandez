@@ -705,9 +705,6 @@ namespace PAG {
 
                                 Modelo *modelo = new Modelo(nombreModelo, rutaModelo.c_str(), nombreShader, {x,y,z});
 
-                                _modoVisualizacion = MODELOS_CON_TEXTURA;
-                                modelo->asignarTextura(new Textura("t1", "texturas/dado.png"));
-
                                 std::cout << "Se ha añadido un nuevo modelo: " << nombreModelo << std::endl;
 
                                 //Una vez se ha cargado bien, lo añadimos al vector de modelos

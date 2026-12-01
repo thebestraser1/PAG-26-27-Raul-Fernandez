@@ -912,18 +912,22 @@ namespace PAG {
 
             ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
 
-            int modoVisualizacion = 0;   // RELLENOS = 1, ALAMBRE = 0
+            int modoVisualizacion = 0;   // TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
 
             _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, true, &modoVisualizacion);
 
             ImGui::Text("Modo de visualización de los modelos");
             ImGui::Spacing();
 
-            if (ImGui::RadioButton("Malla", &modoVisualizacion, 1)) {
+            if (ImGui::RadioButton("Alambre", &modoVisualizacion, 0)) {
                 _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
             }
 
-            if (ImGui::RadioButton("Alambre", &modoVisualizacion, 0)) {
+            if (ImGui::RadioButton("Solido", &modoVisualizacion, 1)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+
+            if (ImGui::RadioButton("Textura", &modoVisualizacion, 2)) {
                 _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
             }
         }
