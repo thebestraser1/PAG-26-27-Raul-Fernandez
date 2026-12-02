@@ -60,7 +60,7 @@ namespace PAG {
         glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
         // Cómo pasar de coordenadas de textura a coordenadas en el espacio de la textura en vertical
         glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
-        // Transferimos la información de la imagen. En este caso, la imagen está guardada en std::vector _pixels;
+        // Transferimos la información de la imagen
         glTexImage2D ( GL_TEXTURE_2D, 0, GL_RGBA, ancho, alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, (GLvoid*) imagen.data() );
 
         glGenerateMipmap ( GL_TEXTURE_2D );

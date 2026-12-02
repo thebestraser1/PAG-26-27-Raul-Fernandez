@@ -43,6 +43,14 @@ namespace PAG {
             }
             _luces.clear();
         }
+
+        if (!_texturas.empty()) {
+            for (Textura *textura: _texturas) {
+                delete textura;
+                textura = nullptr;
+            }
+            _texturas.clear();
+        }
     }
 
 
