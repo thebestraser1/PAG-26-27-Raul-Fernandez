@@ -356,9 +356,6 @@ namespace PAG {
 
             std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
             std::string nombreSubrutinaLuz = "colorFijo";
-            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
-                nombreSubrutinaMaterial_Textura = "colorTextura";
-            }
 
             //Sacamos cuantas subrutinas hay (para preparar el vector)
             GLint tam = 0;
@@ -394,7 +391,12 @@ namespace PAG {
                 indices[subrutinaMalla_O_Luz]  = id_tipoLuz;
             }
 
+
             //En cualquier caso, hay que elegir entre color de material o de textura
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
+                nombreSubrutinaMaterial_Textura = "colorTextura";
+            }
+
             GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
             if (subrutinaMaterial_O_Textura == -1)
                 throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de material/textura");

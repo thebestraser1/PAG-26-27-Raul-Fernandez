@@ -203,7 +203,7 @@ namespace PAG {
         std::string _nombre_textura_anadir;
         bool _botonCargaPresionado = false;
 
-        //Atributos para asignar textura
+        //Atributos para asignar textura a borrar
         std::string _nombreTexturaSeleccionada;
         int _indiceTexturaSeleccionada = -1;   //Indice equivalente al vector de materiales de Renderer.cpp
 

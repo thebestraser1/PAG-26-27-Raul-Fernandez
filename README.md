@@ -18,6 +18,8 @@
 
 - [Práctica 8: Luces](#práctica-8)
 
+- [Práctica 9: Texturas](#práctica-9)
+
 ## Práctica 1
 
 ### Callback de cambio de color mediante "scroll" del ratón
@@ -3061,7 +3063,7 @@ classDiagram
 
     main --> Renderer : usa getInstancia()
     main --> GUI : usa getInstancia()
-    Renderer --> ShaderProgram
+    Modelo --> ShaderProgram
     Renderer --> Camara
     Renderer "1" --> "0..*" Modelo
     Renderer --|> Listener : implementa wakeUp()
@@ -3851,7 +3853,7 @@ classDiagram
     main --> Renderer : usa getInstancia()
     main --> GUI : usa getInstancia()
     Renderer --|> Listener : implementa wakeUp()
-    Renderer --> ShaderProgram
+    Modelo --> ShaderProgram
     Renderer --> Camara
     Renderer "1" --> "0..*" Modelo
     Modelo --> Material
@@ -4929,3 +4931,1291 @@ _NOTA: Se ha prescindido de los diagramas de prácticas anteriores para mejorar 
 comenzaba a ser grande). Por ello, se presenta aquí, cómo se ha integrado el sistema de luces que es lo realmente
 importante en esta práctica. La ventana de la interfaz de luces no tiene elementos reseñables (como se ha visto en su
 explicación)._
+
+
+## Práctica 9
+
+### Creación de la clase Textura
+
+En esta práctica, lo más interesante será la creación de esta clase y la implementación (en la siguiente sección) de las
+subrutinas que afectan a las texturas en el ShaderProgram.
+
+En primera instancia, la declaración de la clase textura tiene la siguiente forma en el código:
+
+```c++
+namespace PAG {
+
+    class Textura {
+    public:
+        std::string nombre;
+        GLuint _idTextura;
+    private:
+        std::vector<unsigned char> imagen; // Los píxeles de la imagen
+        unsigned ancho;
+        unsigned alto;
+
+    public:
+        Textura(const std::string& nombre, const std::string &rutaFichero);
+
+        ~Textura();
+    };
+}
+```
+
+El primer atributo de `nombre`, es sencillamente el nombre del fichero de textura, que identificará a la textura en el
+vector que almacenará posteriormente **Renderer**. 
+
+El `_idTextura` será el identificador de textura con el que trabaje OpenGL. Lo genera a la hora de crear la textura. 
+Cada textura tendrá su propio identificador y se asignará a la hora de dibujar el modelo (ya que OpenGL con este
+identificador sabe a la textura a la que nos referimos).
+
+Los atributos privados, no son más que atributos que permitirán operar internamente con la textura durante su creación
+con `LodePNG`.
+
+Por tanto, es hora de observar cómo están implementados los métodos de construcción y destrucción de texturas:
+
+
+```c++
+    PAG::Textura::Textura(const std::string& nombre, const std::string& rutaFichero) : ancho(0), alto(0), nombre(nombre) {
+
+        /**
+         * CARGA DE FICHERO
+         */
+
+        unsigned error = lodepng::decode (imagen, ancho, alto, rutaFichero);
+
+        if (error)
+        {
+            std::string mensaje = rutaFichero + " no se pudo cargar";
+            throw std::runtime_error ( mensaje );
+        }
+
+
+        // La textura se carga del revés, así que vamos a darle la vuelta
+        unsigned char *imgPtr = &imagen[0];
+        int numeroDeComponentesDeColor = 4;
+        int incrementoAncho = ancho * numeroDeComponentesDeColor; // Ancho en bytes
+        unsigned char* top = nullptr;
+        unsigned char* bot = nullptr;
+        unsigned char temp = 0;
+
+        for (int i = 0; i < alto / 2; i++)
+        { top = imgPtr + i * incrementoAncho;
+            bot = imgPtr + (alto - i - 1) * incrementoAncho;
+            for (int j = 0; j < incrementoAncho; j++)
+            { temp = *top;
+                *top = *bot;
+                *bot = temp;
+                ++top;
+                ++bot;
+            }
+        }
+
+
+        /**
+         * CARGA EN OPENGL
+         */
+
+        _idTextura = -1;
+        glGenTextures ( 1, &_idTextura );
+
+        glBindTexture ( GL_TEXTURE_2D, _idTextura );
+
+        // Cómo resolver la minificación. En este caso, le decimos que utilice mipmaps, y que aplique interpolación lineal
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR );
+        // Cómo resolver la magnificación. En este caso, le decimos que utilice mipmaps, y que aplique interpolación lineal
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR_MIPMAP_LINEAR );
+        // Cómo pasar de coordenadas de textura a coordenadas en el espacio de la textura en horizontal
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
+        // Cómo pasar de coordenadas de textura a coordenadas en el espacio de la textura en vertical
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
+        // Transferimos la información de la imagen
+        glTexImage2D ( GL_TEXTURE_2D, 0, GL_RGBA, ancho, alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, (GLvoid*) imagen.data() );
+
+        glGenerateMipmap ( GL_TEXTURE_2D );
+
+        std::cout << "Textura " << nombre << " cargada correctamente" << std::endl;
+    }
+```
+
+Mediante `LodePNG`, se produce la carga de la textura desde una ruta de fichero definida. El ancho, alto e imagen se pasan
+por referencia y se asignan a los valores del fichero.
+
+Posteriormente, para cumplir con el sistema de coordenadas de textura de OpenGL (que sitúa el (0,0) abajo izquierda), se
+le debe "dar la vuelta" a la textura. Para ello, se tiene el bucle anidado presentado en el guión de prácticas.
+
+Después, una vez se ha cargado la textura, haremos que OpenGL le asigne un identificador y la configuraremos para
+el momento en el que se vaya a usar. 
+
+De esta forma, no solo se crea el objeto textura en el programa sino que se "añade a OpenGL" al mismo tiempo. Posteriormente,
+será el modelo al que se asigne esta textura quien "la pintará" con su identificador.
+
+Por último, el destructor debe eliminar todos los datos que se han creado en OpenGL:
+
+```c++
+    Textura::~Textura() {
+
+        //Si está cargado en OpenGL, tiene id distinto de -1
+        if (_idTextura != -1) {
+            glDeleteTextures(1, &_idTextura);
+            _idTextura = -1;
+        }
+
+        std::cout << "Textura " << nombre << " borrada correctamente" << std::endl;
+    }
+```
+
+Para eliminar la textura, basta con usar `glDeleteTextures` con el identificador de la textura.
+
+
+### Dibujado de textura en el modelo
+
+Una vez creada la textura, debemos gestionar cómo el modelo la usa. Para ello, en la clase `Modelo` se ha añadido
+un puntero a textura (porque recordemos que el vector de texturas lo gestiona `Renderer`). Además, se han añadido
+(de forma muy parecida a los materiales en la [práctica 7](#práctica-7)) los métodos que permiten saber si un
+modelo tiene asignada una textura (para elegir subrutina adecuada) y métodos para asignar y eliminar la textura.
+
+Lo interesante reside en el método `dibujar()` del modelo que, en caso de tener textura, deberá asignarla a OpenGL
+para que la dibuje. Los métodos que influyen a la hora de dibujar el modelo con textura son los siguientes:
+
+```c++
+    void Modelo::Dibujar() {
+
+        if (tieneTextura()) {
+            asignar_uniforms_textura();
+        }
+
+        glBindVertexArray(idVAO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
+        glDrawElements(GL_TRIANGLES, _indices.size(), GL_UNSIGNED_INT, nullptr);
+        glBindVertexArray(0);
+    }
+
+    void Modelo::asignar_uniforms_textura() const {
+        GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreador" );
+        if (posicion != -1) {
+            glUniform1i ( posicion, 0 ); //Le dice al muestreador que lea la unidad de textura 0
+
+            glActiveTexture ( GL_TEXTURE0 );
+            glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );  //Pongo como textura 0, el id de la textura
+        }
+    }
+```
+
+De esta forma, se asigna el muestreador que tendrá el shader de textura (en caso de que ese shader gestione texturas).
+Posteriormente, ese muestreador se relaciona con la unidad de textura 0 (que será donde se asigne el identificador de
+textura previamente creado).
+
+Otro elemento a tener en cuenta es las **coordenadas de textura** del modelo. Estas, deben ser transferidas al vertex 
+shader para que el muestreador (del fragment) vaya asignando la textura con su lugar en el modelo.
+
+Para entender mejor el resto de secciones de esta práctica, dejaré adjuntos aquí los shaders de vértice y fragmento:
+
+**Vertex shader (pag09)**
+
+```glsl
+#version 410
+
+/* Entradas */
+layout (location = 0) in vec3 vPosicion;
+layout (location = 1) in vec3 vNormal;
+layout (location = 2) in vec2 cTextura;     /*Adición de coordenadas de textura*/
+
+/* Uniforms */
+/* Matriz de modelado trasformación y visión */
+uniform mat4 matrizMVP;
+uniform mat4 mModelView;
+uniform mat4 matrizMVit;
+
+/* Salidas */
+/* Normal y posición de cada vértice */
+
+out salidaVS
+{
+ vec3 posicionV;
+ vec3 normalV;
+ vec2 cTexturaV;
+} salida;
+
+void main ()
+{
+    salida.normalV = vec3 ( matrizMVit * vec4 ( vNormal, 0 ) );
+    salida.posicionV = vec3(mModelView * vec4(vPosicion, 1.0));
+    salida.cTexturaV = cTextura;
+    gl_Position = matrizMVP * vec4 ( vPosicion, 1 );
+}
+```
+
+
+**Fragment shader (pag09)**
+
+```glsl
+#version 410
+const float M_PI = 3.14159265358979;
+
+/* Entradas */
+in salidaVS
+{
+ vec3 posicionV;
+ vec3 normalV;
+ vec2 cTexturaV;
+} entrada;
+
+/* Uniforms de material */
+uniform vec3 Ka;
+uniform vec3 Kd;
+uniform vec3 Ks;
+uniform float brillo;
+
+/* Uniforms de luces */
+uniform vec3 Ia;
+uniform vec3 Id;
+uniform vec3 Is;
+uniform vec3 lightPosition;
+uniform vec3 lightDirection;
+uniform float spotAngle;
+
+/*Uniforms de textura*/
+uniform sampler2D muestreador;
+
+
+/* Salidas */
+out vec4 colorFragmento;
+
+/* SUBRUTINA DE TEXTURA */
+/* ¿La componente difusa ha de ser del material o de la textura?*/
+subroutine vec3 elegirColor();
+subroutine uniform elegirColor uniformEleccionColor;
+
+
+/* Aquí se toma la componente difusa del material*/
+subroutine ( elegirColor )
+vec3 colorMaterial ()
+{
+    return Kd;
+}
+
+
+/* Aquí se toma la textura como componente difuso*/
+subroutine ( elegirColor )
+vec3 colorTextura ()
+{
+    return texture ( muestreador, entrada.cTexturaV ).rgb ;
+}
+
+
+
+/* SUBRUTINA DE ILUMINACIÓN*/
+subroutine vec3 fCalcularColor(vec3 colorDePartida);
+subroutine uniform fCalcularColor colorMallaOLuz;
+
+/* Subrutina para asignar color de malla o sin luz (negro por defecto)*/
+subroutine ( fCalcularColor )
+vec3 colorFijo (vec3 colorDePartida)
+{
+    return vec3 (0, 0, 0);
+}
+
+
+/* Subrutina para asignar color ambiental al modelo*/
+subroutine ( fCalcularColor )
+vec3 luzAmbiental(vec3 colorDePartida) {
+    vec3 ambient = (Ia * Ka);
+    return ambient;
+}
+
+
+/* Subrutina para una luz puntual*/
+subroutine ( fCalcularColor )
+vec3 luzPuntual(vec3 colorDePartida) {
+    vec3 n = normalize( entrada.normalV );
+
+    vec3 l = normalize( lightPosition-entrada.posicionV );
+    vec3 v = normalize( -entrada.posicionV );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular;
+
+    specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return diffuse + specular;
+}
+
+/* Subrutina para una luz direccional*/
+subroutine ( fCalcularColor )
+vec3 luzDireccional(vec3 colorDePartida) {
+    vec3 n = normalize( entrada.normalV );
+
+    vec3 l = -lightDirection;
+    vec3 v = normalize( -entrada.posicionV );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular;
+
+    specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return diffuse + specular;
+}
+
+/* Subrutina para un foco de luz*/
+subroutine ( fCalcularColor )
+vec3 focoLuz(vec3 colorDePartida) {
+    vec3 l = normalize( lightPosition-entrada.posicionV );
+    vec3 d = lightDirection;
+    float cosGamma = cos(spotAngle * M_PI / 180.0);
+    float spotFactor = 1.0;
+
+    if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
+    vec3 n = normalize( entrada.normalV );
+    vec3 v = normalize( -entrada.posicionV );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return spotFactor * (diffuse + specular);
+}
+
+
+
+void main ()
+{
+    vec3 colorElegido = uniformEleccionColor();
+    colorFragmento = vec4(colorMallaOLuz(colorElegido), 1.0);
+}
+```
+
+Por tanto, la responsabilidad del modelo es asignar coordenadas de textura al vertex shader en la `location 2`. Esto,
+puede obtenerse de la estructura `aiMesh` de la que se recogían los vértices y las normales en anteriores prácticas.
+
+```c++
+    void PAG::Modelo::procesarMalla(aiMesh *mesh) {
+        //Procesar los vértices y normales
+        for(unsigned int i = 0; i < mesh->mNumVertices; i++)
+        {
+            //Asignación de vértices y normales...
+
+            //Se asignan coordenadas de textura (tal y como viene en la documentacion oficial)
+            if(mesh->mTextureCoords[0])
+            {
+                glm::vec2 vec;
+                vec.x = mesh->mTextureCoords[0][i].x;
+                vec.y = mesh->mTextureCoords[0][i].y;
+                _coordenadasT.emplace_back(vec);
+            }
+            else
+                _coordenadasT.emplace_back(0.0f, 0.0f);
+        }
+        ...
+        //Asignación de índices y creación de VAO
+    }
+```
+
+Así, a la hora de crear el VAO, basta con asignar `coordenadasT` (un nuevo atributo del modelo) en esa localización 2.
+
+```c++
+    void PAG::Modelo::creaVAO(std::vector<glm::vec3> vertices, std::vector<glm::vec3> normales, std::vector<unsigned int> indices) {
+        
+        //Creación de VAO y asignación de localización y color
+        
+        //Datos de textura (location = 2)
+        glGenBuffers ( 1, &idVBO_textura );
+        glBindBuffer ( GL_ARRAY_BUFFER, idVBO_textura );
+        glBufferData ( GL_ARRAY_BUFFER, _coordenadasT.size () * sizeof ( glm::vec2 ), _coordenadasT.data (), GL_STATIC_DRAW );
+        glVertexAttribPointer ( 2, 2, GL_FLOAT, GL_FALSE, sizeof ( glm::vec2 ), nullptr );
+        glEnableVertexAttribArray ( 2 ); //Colocamos las coordenadas de textura como atributo 2
+
+        //Procesamiento de índices (IBOs)
+        glGenBuffers(1, &idIBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
+    }
+```
+
+De esta forma, el vertex shader ya podrá utilizar las coordenadas de textura sin mayor problema.
+
+
+### Refactorización de uniforms y subrutinas (observando la subrutinas de textura)
+
+Para esta práctica, por la cantidad de shaders que se tienen y el acoplamiento que se presentaba entre asignación de
+uniforms y gestión de subrutinas, se ha optado por **desacoplar** estos métodos. De esta manera, ahora el `Renderer`
+tiene los métodos `controlar_uniforms_modelo()` y `controlar_subrutinas_modelo()` donde se establece para cada shader
+definido en las prácticas, el comportamiento que se espera.
+
+De esta forma, la función de refresco (`refrescar()`) ahora luce así:
+
+```c++
+    void Renderer::refrescar() {
+        glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //Limpia el buffer actual
+
+        if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) {
+            glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        }else{
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        }
+
+
+        if (!_modelos.empty()) {
+            for (Modelo *modelo: _modelos) {
+                try {
+                    glUseProgram(modelo->getShaderModelo()->id_sp());
+                    controlar_uniforms_modelo(modelo);
+
+                    const bool sinLuces = (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) || _luces.empty();
+
+                    if (sinLuces) {
+                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                        controlar_subrutinas_modelo(modelo);
+                        modelo->Dibujar();
+                    }else {
+                        bool primera = true;
+                        for (Luz *luz : _luces) {
+
+                            if (primera) {
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                                primera = false;
+                            }else {
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                            }
+
+                            if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag09") {
+                                controlar_subrutinas_modelo(modelo, luz);
+                                }
+
+                            modelo->Dibujar();
+                        }
+                    }
+                }catch (std::exception &e) {
+                    std::cout << "--------------------\n" << "EXCEPCIÓN inesperada al dibujar el modelo '"
+                            << modelo->_nombreModelo << "': " << e.what()
+                            << "\n--------------------\n" << std::endl;
+
+                    //Podría pasar que en mitad de las luces salte la excepción. Hay que dejar esto como estaba
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                }
+
+            }
+        }
+    }
+```
+
+Se realiza una asignación de `uniforms` por cada uno de los modelos y luego se gestionan las subrutinas en cada "rama
+de ejecución" (con luces o sin luces).
+
+Una vez realizada esta refactorización, se debe implementar el comportamiento a nivel de `uniforms` y subrutinas del nuevo
+shaderProgram de esta nueva práctica.
+
+A nivel de `uniforms`, el método nuevo (con el shader de esta práctica) luce así:
+
+```c++
+    void Renderer::controlar_uniforms_modelo(Modelo* modelo_usado) const {
+
+        //---------------------------------------------
+        //                   PAG 03
+        //---------------------------------------------
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag03") {
+            //No tiene uniforms
+
+
+        //---------------------------------------------
+        //        PAG 05, PAG 07, PAG 08 y PAG 09
+        //---------------------------------------------
+        } else if (modelo_usado->getShaderModelo()->nombre_shader() == "pag05"
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag07"
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag08"
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+            //Uniforms del vertex_shader
+
+            // En este caso, extraemos las matrices de modelado, visión y proyección
+            glm::mat4 matrizM_modelo = modelo_usado->getMatrizModelado();
+            glm::mat4 matrizV_camara = _camara->getMatV();
+            glm::mat4 matrizP_camara = _camara->getMatP();
+
+            std::string nombreUniformMVP = "matrizMVP";
+            GLint matriz_MVP_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), nombreUniformMVP.c_str());
+
+            std::string nombreUniformMVit = "matrizMVit";
+            GLint matriz_MVit_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), nombreUniformMVit.c_str());
+
+            glm::mat4 matrizMVP = matrizP_camara * matrizV_camara * matrizM_modelo;
+
+            if (matriz_MVP_asignar != -1) {
+                // El uniform existe y se ha podido localizar correctamente
+                glUniformMatrix4fv(matriz_MVP_asignar, 1, GL_FALSE, &matrizMVP[0][0]);
+            }
+
+            if (matriz_MVit_asignar != -1) {
+                // El uniform existe y se ha podido localizar correctamente
+                glm::mat4 matrizMVit = glm::transpose(glm::inverse(matrizV_camara * matrizM_modelo));
+                glUniformMatrix4fv(matriz_MVit_asignar, 1, GL_FALSE, &matrizMVit[0][0]);
+            }
+
+
+            std::string nombreUniformModelView = "mModelView";
+            GLint matriz_ModelView_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), nombreUniformModelView.c_str());
+
+            if (matriz_ModelView_asignar != -1) {
+                // El uniform existe y se ha podido localizar correctamente
+
+                glm::mat4 matrizMV = matrizV_camara * matrizM_modelo;
+
+                glUniformMatrix4fv(matriz_ModelView_asignar, 1, GL_FALSE, &matrizMV[0][0]);
+            }
+
+
+            //---------------------------------------------
+            //                  PAG 07
+            //---------------------------------------------
+            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag07") {
+
+                if (_modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE) {
+                    modelo_usado->asignar_uniforms_material();
+                }
+            }
+
+
+            //---------------------------------------------
+            //                  PAG 08
+            //---------------------------------------------
+            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08") {
+
+                if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                      || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
+
+                    //    PAG 08 (gestión de material)
+                    modelo_usado->asignar_uniforms_material();
+                }
+            }
+
+            //---------------------------------------------
+            //                  PAG 09
+            //---------------------------------------------
+            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+
+                if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                      || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
+
+                    //    PAG 09 (gestión de material)
+                    modelo_usado->asignar_uniforms_material();
+                }
+            }
+
+        } else {
+            //Shader desconocido: no se envían uniforms
+        }
+    }
+```
+
+Para todos estos shaders (desde la práctica 5) se asignan las matrices de modelado visión y proyección pertenecientes
+a la cámara.
+
+La distinción que he hecho con los distintos condicionales no es necesaria. Es sencillamente para mejorar la legibilidad
+(y saber) los uniforms que se han realizado en cada práctica. En realidad (en producción) podrían analizarse la existencia
+de estos uniforms en el shader cargado. Si la posición devuelve -1, no existe y no hay problema.
+
+En la práctica 9, podemos observar que no hay cambios respecto a la anterior (ya que la asignación del muestreador la
+hace el modelo tal y como se vió en la sección anterior). Así, basta con asignar los uniforms de los materiales.
+
+También, cabe recalcar que `ModoVisualizacion` ahora tiene una nueva variante para visualizar los modelos con textura. De
+esta forma, `ModoVisualizacion` queda así:
+
+```c++
+    enum ModoVisualizacion {
+        MODELOS_ALAMBRE,
+        MODELOS_RELLENOS,
+        MODELOS_CON_TEXTURA
+    };
+```
+
+Por otro lado, la gestión de subrutinas sí que varía. Para entender esto, cabe remitirse a la sección anterior (donde
+se especificaba el shader de fragmento). En el podían observarse 2 funciones a las que se les debe asignar una subrutina:
+
+- **colorMallaOLuz**: función de la práctica anterior (de luces) que tenía subrutinas para pintar de un color sólido el
+modelo (en el caso de este shader, en negro) o con luz ambiental, puntual, direccional o foco de luz según corresponda.
+- **uniformEleccionColor**: función cuyas subrutinas buscan pintar el color del material (eligiendo la componente difusa)
+o el color de la textura (si es que el modelo tiene una y el `ModoVisualizacion = MODELOS_CON_TEXTURA`). Esto se puede
+ver en el _fragment shader_ expuesto anteriormente.
+
+Para asignar las subrutinas en esta nueva práctica se ha hecho así:
+
+```c++
+    void Renderer::controlar_subrutinas_modelo(Modelo* modelo_usado, Luz* luz_subrutinaLuz) const {
+
+        //Gestión de subrutinas del resto de shaders
+
+        //---------------------------------------------
+        //                  PAG 09
+        //---------------------------------------------
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+
+            //---------------------------------------------
+            //    PAG 09 (gestión de subrutina de color fijo y color de textura/material)
+            //---------------------------------------------
+
+            std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
+            std::string nombreSubrutinaLuz = "colorFijo";
+
+            //Sacamos cuantas subrutinas hay (para preparar el vector de subrutinas)
+            GLint tam = 0;
+            glGetProgramStageiv ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam );
+            GLuint indices[tam];
+
+            GLint subrutinaMalla_O_Luz  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "colorMallaOLuz" );
+
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE)) {
+
+                if (subrutinaMalla_O_Luz == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
+                GLuint id_Malla_O_Luz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaLuz.c_str());
+                if (id_Malla_O_Luz == -1)
+                    throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de luz");
+
+                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                indices[subrutinaMalla_O_Luz]  = id_Malla_O_Luz;
+                glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+
+            }
+
+            //---------------------------------------------
+            //    PAG 09 (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
+            //---------------------------------------------
+            else {
+                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV()).c_str());
+                if (id_tipoLuz == -1)
+                    throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
+
+                //Ponemos en el hueco de la subrutina el índice de la función que se va a usar
+                indices[subrutinaMalla_O_Luz]  = id_tipoLuz;
+            }
+            
+                        
+            //En cualquier caso, hay que elegir entre color de material o de textura
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
+                nombreSubrutinaMaterial_Textura = "colorTextura";
+            }
+
+            GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
+            if (subrutinaMaterial_O_Textura == -1)
+                throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de material/textura");
+            GLuint idMaterial_O_Textura = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, nombreSubrutinaMaterial_Textura.c_str());
+            if (idMaterial_O_Textura == -1)
+                throw std::runtime_error ("No se ha podido localizar la implementación de la subrutina de material/textura");
+
+            indices[subrutinaMaterial_O_Textura]  = idMaterial_O_Textura;
+            glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+
+        }
+    }
+```
+
+De aquí, lo más importante es ver cómo al vector `indices` se le asigna la subrutina que toca en cada caso con las sentencias
+vistas en los guiones de prácticas.
+
+En resumidas cuentas, tras inicializar el vector `indices` se usará la subrutina de color fijo a nivel de luces (en este 
+caso, con color negro) en caso de que el modo de visualización sea alambre o simplemente no haya luces. De esta forma el 
+modelo sigue apareciendo de alguna forma al agregarlo (aunque no haya luces).
+
+En caso de tener luces, cada luz entregará el nombre de subrutina adjunto a ella (dependiendo si es una luz ambiental,
+puntual, direccional o foco de luz) con el método `aplicarLuz()`, que ahora devuelve un `std::string` con el nombre 
+de la rutina. Es decir, las luces ahora no gestionan las subrutinas (como en la [practica8](#práctica-8)), sino que se limitan a 
+devolver el nombre de la subrutina. Si lo hiciesen ellas por separado, sería imposible componer el vector general `indices` 
+con las subrutinas que tocan (cada entidad crearía su propio vector).
+
+Por último, haya luces o no, se aplica el modo de visualización por material o por textura. Se ha optado por usar la 
+textura solo cuando se tiene seleccionado el **modo de visualización de textura** y el objeto cuente con una.
+
+
+### Interfaz de usuario
+
+A nivel de interfaz de usuario, se ha añadido una nueva opción en la ventana del **Modo de visualización**, que ahora
+permite elegir entre malla, sólido o textura. Para hacer este cambio, basta con añadir esta nueva opción en el método
+`dibujar()` de `VentanaVisualizModelos`:
+
+```c++
+    void VentanaVisualizModelos::dibujar() {
+        //Posicion a dibujar y ventana minimizada
+        ImGui::SetNextWindowPos(ImVec2(pos_x, pos_y), ImGuiCond_Once);
+        ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
+
+        if (ImGui::Begin("Modo de visualización", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            // La ventana está desplegada
+
+            ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+            int modoVisualizacion = 0; // TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
+
+            _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, true, &modoVisualizacion);
+
+            ImGui::Text("Modo de visualización de los modelos");
+            ImGui::Spacing();
+
+            if (ImGui::RadioButton("Alambre", &modoVisualizacion, 0)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+
+            if (ImGui::RadioButton("Solido", &modoVisualizacion, 1)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+
+            if (ImGui::RadioButton("Textura", &modoVisualizacion, 2)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+        }
+
+        // Si la ventana no está desplegada, Begin devuelve false
+        ImGui::End();
+    }
+```
+
+En el `Renderer`, además de añadir una nueva opción para la textura, deben realizarse cambios en el método `wakeUp()` 
+que implementa el patrón observador (tanto cuando la ventana pide qué opción está seleccionada al `Renderer`, como 
+cuando avisa a `Renderer` de un cambio):
+
+
+```c++
+    void Renderer::wakeUp(TipoVentana t, bool ventana_pidiendo, ...) {
+        if (ventana_pidiendo) {
+            ...
+            switch (t) {
+                case TipoVentana::V_Visualizacion_Modelos: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    int* modo_visualizacion = va_arg(args, int*);
+
+                    if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA) {
+                        *modo_visualizacion = 2;
+                    }else if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS){
+                        *modo_visualizacion = 1;
+                    }
+                    else {
+                        *modo_visualizacion = 0;
+                    }
+
+                    va_end(args);
+                    break;
+                }
+                ...
+            }   
+            ...
+        }else {
+            switch (t) {
+                case TipoVentana::V_Visualizacion_Modelos: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    int *modoVisualizacion = va_arg(args, int*);
+
+                    if (*modoVisualizacion == 2) {
+                        _modoVisualizacion = ModoVisualizacion::MODELOS_CON_TEXTURA;
+                    }
+                    else if (*modoVisualizacion == 1) {
+                        _modoVisualizacion = ModoVisualizacion::MODELOS_RELLENOS;
+                    }else {
+                        _modoVisualizacion = ModoVisualizacion::MODELOS_ALAMBRE;
+                    }
+
+                    va_end(args);
+                    break;
+                }
+                ...
+            }
+            ...
+        }
+        ...
+    }
+```
+
+
+Para la ventana que se encarga de gestionar la textura, no se tienen nuevos elementos. Sencillamente se ha hecho una
+ventana muy parecida a la de los **materiales** cambiando la creación de texturas (que abre un selector de ficheros)
+y haciendo que en la ventana que correspondía a la "modificación de materiales" solo se pueda borrar una textura
+(ya que las texturas no se van a poder modificar). Por tanto, se tienen 3 pestañas:
+
+- Añadir: añade una textura desde el selector de ficheros que se implementó en la [práctica 6](#práctica-6).
+- Borrar: selecciona una textura a borrar.
+- Asignar: asigna la textura a un modelo concreto.
+
+Dejo por aquí la implementación comentada de esta nueva ventana:
+
+**Cabecera de la ventana**
+
+```c++
+    /**
+     * Ventana de gestión de texturas (tiene operaciones CRUD)
+     */
+    class VentanaGestionTexturas : public Ventanas{
+
+        TipoAccionTextura _accion_actual = TipoAccionTextura::Anadir_textura;
+
+        //Atributos al añadir material nuevo
+        ImGui::FileBrowser _file_browser;
+        std::string _rutaTextura;
+        std::string _nombre_textura_anadir;
+        bool _botonCargaPresionado = false;
+
+        //Atributos para asignar textura a borrar
+        std::string _nombreTexturaSeleccionada;
+        int _indiceTexturaSeleccionada = -1;   //Indice equivalente al vector de materiales de Renderer.cpp
+
+        //Atributos para asignar a un modelo
+        std::string _nombreModeloSeleccionado;
+        int _indiceModeloSeleccionado = -1;   //Indice equivalente al vector de modelos de Renderer.cpp
+
+    public:
+        VentanaGestionTexturas(float x, float y, bool minimizada);
+        void dibujar() override;
+    };
+```
+
+**Método de dibujado**
+
+```c++
+    void VentanaGestionTexturas::dibujar() {
+        //Posicion a dibujar y ventana minimizada
+        ImGui::SetNextWindowPos(ImVec2(pos_x, pos_y), ImGuiCond_Once);
+        ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(350, 0));   //Para que sea legible la ventana
+
+        if (ImGui::Begin("Gestion de texturas", nullptr)) {
+            if (ImGui::BeginTabBar("Mis_Pestanas")) {
+
+                //--------------------
+                // Pestaña para añadir
+                //--------------------
+                if (ImGui::BeginTabItem("Añadir")) {
+                    _accion_actual = TipoAccionTextura::Anadir_textura;
+                    ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+                    ImGui::Text("Directorio de textura:");
+
+                    if (ImGui::Button("Buscar Textura")) {
+                        _file_browser.Open();
+                    }
+
+                    if (!_rutaTextura.empty()) {
+                        ImGui::Text("Nombre de fichero:");
+                        _nombre_textura_anadir = _rutaTextura.substr(_rutaTextura.find_last_of("\\/") + 1);
+                        ImGui::TextDisabled(_nombre_textura_anadir.c_str());
+                        _botonCargaPresionado = ImGui::Button("Cargar");
+                    }
+
+                    if (_rutaTextura.empty()) {
+                        ImGui::BeginDisabled();
+                        ImGui::Button("Cargar");
+                        ImGui::EndDisabled();
+                    }
+
+                    if (_botonCargaPresionado) {
+                        std::cout << "Textura a cargar: " << _rutaTextura << std::endl;
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual, _nombre_textura_anadir.c_str(), _rutaTextura.c_str());
+                        _rutaTextura.clear();
+                        _nombre_textura_anadir.clear();
+                        _botonCargaPresionado = false;
+                    }
+
+                    ImGui::EndTabItem();
+                }
+
+                //--------------------
+                // Pestaña para borrar
+                //--------------------
+                if (ImGui::BeginTabItem("Borrar")) {
+                    _accion_actual = TipoAccionTextura::Borrar_textura;
+                    ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+                    //Duplico fragmento de código para el combo de texturas
+                    //-------------------------------------------------------
+
+                    //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                    //se hagan en tiempo real en la ventana)
+                    std::vector<Textura *> texturas;
+                    std::vector<const char *> nombreTexturas;
+                    bool estoy_pidiendo_textura = true;
+
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
+                                               &texturas);
+
+                    for (Textura *textura: texturas) {
+                        nombreTexturas.push_back(textura->nombre.c_str());
+                    }
+
+                    if (!texturas.empty()) {
+                        ImGui::Text("Textura a borrar:");
+
+                        if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                         nombreTexturas.data(),
+                                         (int) texturas.size())) {
+                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                            _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                                         }
+
+                        if (ImGui::Button("Borrar textura")) {
+                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
+                                                   _nombreTexturaSeleccionada.c_str());
+                        }
+
+                    } else {
+                        ImGui::Text("   No existe ninguna textura   ");
+                    }
+
+                    ImGui::EndTabItem();
+                }
+
+
+                //---------------------------------------------
+                //Pestaña para asignar la textura a un modelo
+                //---------------------------------------------
+                if (ImGui::BeginTabItem("Asignar")) {
+                    _accion_actual = TipoAccionTextura::Asignar_textura;
+
+
+                    //Duplico fragmento de código para el combo de texturas
+                    //-------------------------------------------------------
+
+                    //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                    //se hagan en tiempo real en la ventana)
+                    std::vector<Textura *> texturas;
+                    std::vector<const char *> nombreTexturas;
+                    bool estoy_pidiendo_textura = true;
+
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
+                                               &texturas);
+
+                    for (Textura *textura: texturas) {
+                        nombreTexturas.push_back(textura->nombre.c_str());
+                    }
+
+                    if (!texturas.empty()) {
+                        ImGui::Text("Textura seleccionada:               ");
+
+                        if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                         nombreTexturas.data(),
+                                         (int) texturas.size())) {
+                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                            _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                        }
+                    } else {
+                        ImGui::Text("   No existe ninguna textura   ");
+                    }
+
+                    //Duplico fragmento de código para la lista de modelos
+                    //-------------------------------------------------------
+
+                    std::vector<const char *> nombreModelos;
+                    estoy_pidiendo_textura = false;
+
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
+                                               &nombreModelos);
+
+                    //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
+                    bool nombreSigueExistiendo = false;
+
+                    for (int i = 0; i < nombreModelos.size(); i++) {
+                        if (nombreModelos[i] == _nombreModeloSeleccionado) {
+                            nombreSigueExistiendo = true;
+                        }
+                    }
+
+                    if (!nombreSigueExistiendo && !nombreModelos.empty()) {
+                        //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                        _indiceModeloSeleccionado = 0;
+                        _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                    }
+
+                    if (!nombreModelos.empty()) {
+                        ImGui::Text("Modelo seleccionado:               ");
+
+                        //La ejecución entra aquí solo cuando se ha cambiado el tipo de movimiento
+                        if (ImGui::Combo("##Modelo seleccionado", &_indiceModeloSeleccionado, nombreModelos.data(),
+                                         (int) nombreModelos.size())) {
+                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
+                            _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                        }
+                    } else {
+                        ImGui::Text("   No existe ningún modelo   ");
+                    }
+
+                    if (ImGui::Button("Asignar textura") && !nombreTexturas.empty() && !nombreModelos.empty()) {
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
+                                                   _nombreTexturaSeleccionada.c_str(),
+                                                   _nombreModeloSeleccionado.c_str());
+                    }
+
+                    ImGui::EndTabItem();
+                }
+                ImGui::EndTabBar();
+            }
+        }
+        ImGui::End();
+
+        _file_browser.Display();
+
+        if (_file_browser.HasSelected()) {
+            _rutaTextura = _file_browser.GetSelected().string();
+            _file_browser.ClearSelected();
+        }
+    }
+```
+
+En resumidas cuentas, tal y como se observa, las acciones que permite esta ventana son las siguientes:
+
+```c++
+    enum TipoAccionTextura {
+        Anadir_textura,
+        Borrar_textura,
+        Asignar_textura
+    };
+```
+
+Para poder borrar y asignar la textura, el `Renderer` debe otorgar a esta ventana las texturas que existen. Además, en
+la ventana de asignación debe otorgar a esta ventana los modelos a los que se puede asignar la textura.
+
+Por otro lado, debe procesar las acciones de creación, borrado y asignación de la textura. Veamos cómo se enlaza el
+`Renderer` de una forma muy parecida a como lo hacía con la gestión de materiales.
+
+
+```c++
+    void Renderer::wakeUp(TipoVentana t, bool ventana_pidiendo, ...) {
+        if (ventana_pidiendo) {
+            ...
+            switch (t) {
+                case TipoVentana::V_Gestion_Texturas: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    //Variable para saber si está pidiendo el vector de texturas o modelos la ventana
+                    bool* esta_pidiendo_texturas = va_arg(args, bool*);
+
+                    if (esta_pidiendo_texturas) {
+                        std::vector<Textura*>* texturas = va_arg(args, std::vector<Textura*>*);
+                        for (Textura* textura : _texturas) {
+                            texturas->push_back(textura);
+                        }
+                    }else {
+                        std::vector<const char*>* nombresModelos = va_arg(args, std::vector<const char*>*);
+                        nombresModelos->clear();
+                        for (Modelo* modelo : _modelos) {
+                            nombresModelos->push_back(modelo->_nombreModelo.c_str());
+                        }
+                    }
+
+                    va_end(args);
+                    break;
+                }
+                ...
+            }   
+            ...
+        }else {
+            switch (t) {
+                
+                case TipoVentana::V_Gestion_Texturas: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    PAG::TipoAccionTextura* tipo_accion = va_arg(args, PAG::TipoAccionTextura*);
+
+                    switch (*tipo_accion) {
+                        
+                        /**
+                         *  AÑADIR TEXTURA
+                         */
+                        case (TipoAccionTextura::Anadir_textura): {
+                            //Atributos de la textura
+                            std::string nombreTextura(va_arg(args, char*));
+                            std::string rutaTextura(va_arg(args, char*));
+
+                            //Añadimos la textura (si el nombre no existe)
+                            if (comprobar_texturas_mismo_nombre(nombreTextura)) {
+                                try {
+                                    _texturas.push_back(new Textura(nombreTextura, rutaTextura));
+                                    std::cout << "Se ha añadido una nueva textura: " << nombreTextura << std::endl;
+                                }catch (std::runtime_error e) {
+                                    std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "Error en textura: " << e.what() <<
+                                        "\n--------------------\n" << std::endl;
+                                }
+                            }else {
+                                std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "Ya hay una textura con el nombre: " << nombreTextura <<
+                                        "\n--------------------\n" << std::endl;
+                            }
+                            break;
+                        }
+                        
+                        /**
+                         *  BORRADO DE TEXTURA
+                         */
+                        case TipoAccionTextura::Borrar_textura: {
+
+                            std::string nombreTextura(va_arg(args, char*));
+
+                            desasignarTexturaModelos(nombreTextura);
+                            borrar_textura_por_nombre(nombreTextura);
+
+                            break;
+                        }
+
+                        /**
+                         *  ASIGNACIÓN DE TEXTURA
+                         */
+                        case TipoAccionTextura::Asignar_textura: {
+
+                            std::string nombreTextura_asignar(va_arg(args, char*));
+                            std::string nombreModelo_asignar(va_arg(args, char*));
+
+                            Textura* textura_asignar = obtener_textura_por_nombre(nombreTextura_asignar);
+                            Modelo* modelo_asignar = obtener_modelo_por_nombre(nombreModelo_asignar);
+
+                            if (textura_asignar != nullptr && modelo_asignar != nullptr) {
+                                modelo_asignar->asignarTextura(textura_asignar);
+                                std::cout << "Se ha asignado la textura: " << nombreTextura_asignar <<
+                                            " a el modelo " << nombreModelo_asignar << std::endl;
+                            }else {
+                                std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "El nombre de la textura o del modelo no existen para su asignación. Estos son: "
+                                        << nombreTextura_asignar << " <--> " << nombreModelo_asignar <<
+                                        "\n--------------------\n" << std::endl;
+                            }
+
+                            break;
+                        }
+                    }
+
+                    va_end(args);
+                    break;
+                }
+                ...
+            }
+            ...
+        }
+        ...
+    }
+```
+
+
+Todos los métodos auxiliares que se observan son métodos privados que se dedican a realizar operaciones básicas (como
+en el caso de gestión de luces o materiales) que buscan recorrer vectores para encontrar una textura o modelo o borrar
+las texturas a partir de su nombre.
+
+Este último caso es interesante, porque recordemos que al borrar las texturas no solo se eliminan del `Renderer` 
+sino que se invoca al destructor que también las borra de OpenGL. Este último método puede observarse aquí:
+
+```c++
+    void Renderer::borrar_textura_por_nombre(const std::string &nombreTextura) {
+        for (int i=0; i<_texturas.size(); i++) {
+            if (_texturas[i]->nombre == nombreTextura) {
+                delete _texturas[i];
+                _texturas[i] = nullptr;
+                _texturas.erase(_texturas.begin() + i);     //Se borra la "casilla" del vector
+
+                std::cout << "Se ha borrado la textura " << nombreTextura << std::endl;
+                return;
+            }
+        }
+    }
+```
+
+### Diagrama de clases UML
+
+
+```mermaid
+
+classDiagram
+    namespace PAG {
+
+        class Renderer {
+            Implementa llamadas de OpenGL
+        }
+
+        class GUI { 
+            Usa la biblioteca ImGui
+        }
+
+        class Ventanas {
+            <<abstracta>>
+        }
+
+        class VentanasAnteriores {
+            Ventanas de anteriores diagramas
+        }
+
+        class VentanaVisualizModelos {
+            Permite modo visualización TEXTURA
+        }
+
+        class VentanaGestionTexturas {
+          Ventana que añade, borra y asigna texturas
+        }
+
+        class Listener {
+            +virtual void wakeUp ( TipoVentana t, bool ventana_pidiendo ... ) = 0;
+        }
+        
+        class ShaderProgram{
+            Gestiona la carga de Shaders
+        }
+
+        class Camara{
+            Gestiona la matriz de visión y proyección
+        }
+        
+        class Modelo{
+          Textura* _textura = nullptr;
+
+          void asignarMaterial(Material* textura);
+          Material* obtenerMaterial() const;
+          void asignar_uniforms_material() const;
+          void eliminarMaterial();
+        }
+
+        class Luz {
+          Patrón estrategia
+        }
+
+        
+        class Textura{
+          std::string nombre;
+          GLuint _idTextura;
+
+          std::vector<unsigned char> imagen; 
+          unsigned ancho;
+          unsigned alto;
+
+          Textura(string nombre, string rutaFichero);
+
+          ~Textura();
+        }
+
+        class lodepng{
+          Cargador de textura
+        }
+    }
+
+    class main {
+        Módulo main.cpp que lleva GLFW
+    }
+
+    Ventanas --> "0..1" Listener : almacena
+
+    Ventanas <|-- VentanasAnteriores
+    Ventanas <|-- VentanaVisualizModelos
+    Ventanas <|-- VentanaGestionTexturas
+
+    GUI "1" --> "0..*" Ventanas : dibuja
+
+    main --> Renderer : usa getInstancia()
+    main --> GUI : usa getInstancia()
+    Renderer --|> Listener : implementa wakeUp()
+    Modelo --> ShaderProgram
+    Renderer --> Camara
+    Renderer "1" --> "0..*" Modelo
+    Renderer "1" --> "0..*" Luz
+    Renderer "1" --> "0..*" Textura
+    Textura --> lodepng
+```
+
+
+

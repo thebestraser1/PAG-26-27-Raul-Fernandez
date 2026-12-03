@@ -261,10 +261,12 @@ namespace PAG {
      */
     void Modelo::asignar_uniforms_textura() const {
         GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreador" );
-        glUniform1i ( posicion, 0 );
+        if (posicion != -1) {
+            glUniform1i ( posicion, 0 ); //Le dice al muestreador que lea la unidad de textura 0
 
-        glActiveTexture ( GL_TEXTURE0 );
-        glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );  //Pongo como textura 0, el id de la textura
+            glActiveTexture ( GL_TEXTURE0 );
+            glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );  //Pongo como textura 0, el id de la textura
+        }
     }
 
     /**
