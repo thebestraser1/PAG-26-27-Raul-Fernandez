@@ -1229,8 +1229,22 @@ namespace PAG {
                     _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
                                                &texturas);
 
+                    //Buscamos si existe el nombre que se tenía
+                    bool nombreSigueExistiendo = false;
+
                     for (Textura *textura: texturas) {
+                        if (textura->nombre == _nombreTexturaSeleccionada) {
+                            nombreSigueExistiendo = true;
+                        }
+
+                        //De paso (en este bucle) relleno los nombres que tendrá el combo
                         nombreTexturas.push_back(textura->nombre.c_str());
+                    }
+
+                    if (!nombreSigueExistiendo && !texturas.empty()) {
+                        //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                        _indiceTexturaSeleccionada = 0;
+                        _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
                     }
 
                     if (!texturas.empty()) {
@@ -1246,6 +1260,7 @@ namespace PAG {
                         if (ImGui::Button("Borrar textura")) {
                             _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
                                                    _nombreTexturaSeleccionada.c_str());
+
                         }
 
                     } else {
