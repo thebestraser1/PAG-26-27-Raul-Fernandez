@@ -141,23 +141,37 @@ namespace PAG {
         //Datos de posiciones (location = 0)
         glGenBuffers(1, &idVBO_posiciones);
         glBindBuffer(GL_ARRAY_BUFFER, idVBO_posiciones);
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(glm::vec3), vertices.data(), GL_STATIC_DRAW);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
         glEnableVertexAttribArray(0); //Colocamos posición de vértices como atributo 0
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
+        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(glm::vec3), vertices.data(), GL_STATIC_DRAW);
 
         //Datos de color (location = 1)
         glGenBuffers(1, &idVBO_normales);
         glBindBuffer(GL_ARRAY_BUFFER, idVBO_normales);
-        glBufferData(GL_ARRAY_BUFFER, normales.size() * sizeof(glm::vec3), normales.data(), GL_STATIC_DRAW);
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
         glEnableVertexAttribArray(1); //Colocamos color de vértices como atributo 1
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
+        glBufferData(GL_ARRAY_BUFFER, normales.size() * sizeof(glm::vec3), normales.data(), GL_STATIC_DRAW);
 
         //Datos de textura (location = 2)
         glGenBuffers ( 1, &idVBO_textura );
         glBindBuffer ( GL_ARRAY_BUFFER, idVBO_textura );
-        glBufferData ( GL_ARRAY_BUFFER, _coordenadasT.size () * sizeof ( glm::vec2 ), _coordenadasT.data (), GL_STATIC_DRAW );
-        glVertexAttribPointer ( 2, 2, GL_FLOAT, GL_FALSE, sizeof ( glm::vec2 ), nullptr );
         glEnableVertexAttribArray ( 2 ); //Colocamos las coordenadas de textura como atributo 2
+        glVertexAttribPointer ( 2, 2, GL_FLOAT, GL_FALSE, sizeof ( glm::vec2 ), nullptr );
+        glBufferData ( GL_ARRAY_BUFFER, _coordenadasT.size () * sizeof ( glm::vec2 ), _coordenadasT.data (), GL_STATIC_DRAW );
+
+        //Datos de tangentes (location = 3)
+        glGenBuffers ( 1, &idVBO_tangentes );
+        glBindBuffer ( GL_ARRAY_BUFFER, idVBO_tangentes );
+        glEnableVertexAttribArray ( 3 ); //Colocamos las tangentes como atributo 3
+        glVertexAttribPointer ( 3, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
+        glBufferData ( GL_ARRAY_BUFFER, _tangentes.size () * sizeof ( glm::vec3 ), _tangentes.data (), GL_STATIC_DRAW );
+
+        //Datos de bitangentes (location = 4)
+        glGenBuffers ( 1, &idVBO_textura );
+        glBindBuffer ( GL_ARRAY_BUFFER, idVBO_textura );
+        glEnableVertexAttribArray ( 4 ); //Colocamos las tangentes como atributo 4
+        glVertexAttribPointer ( 3, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
+        glBufferData ( GL_ARRAY_BUFFER, _bitangentes.size () * sizeof ( glm::vec3 ), _bitangentes.data (), GL_STATIC_DRAW );
 
         //Procesamiento de índices (IBOs)
         glGenBuffers(1, &idIBO);

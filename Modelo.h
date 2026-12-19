@@ -46,6 +46,8 @@ namespace PAG {
         GLuint idVBO_posiciones = 0; // Identificador del vertex buffer object de posiciones
         GLuint idVBO_normales = 0; // Identificador del vertex buffer object de colores
         GLuint idVBO_textura = 0; // Identificador de la textura
+        GLuint idVBO_tangentes = 0; // Identificador de las tangentes
+        GLuint idVBO_bitangentes = 0; // Identificador de las bitangentes
         GLuint idIBO = 0; // Identificador del index buffer object
 
         std::vector<glm::vec3> _vertices;
