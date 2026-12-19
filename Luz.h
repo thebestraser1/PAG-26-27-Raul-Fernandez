@@ -46,35 +46,35 @@ namespace PAG {
     public:
         AplicadorLuz () = default;
         virtual ~AplicadorLuz() = default;
-        virtual std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) = 0;
+        virtual std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) = 0;
     };
 
 
 
     class LuzAmbiental_Aplicador : public AplicadorLuz {
     public:
-        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
     };
 
 
 
     class LuzPuntual_Aplicador : public AplicadorLuz {
     public:
-        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
     };
 
 
 
     class LuzDireccional_Aplicador : public AplicadorLuz {
     public:
-        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
     };
 
 
 
     class Foco_de_Luz_Aplicador : public AplicadorLuz {
     public:
-        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV) override;
+        std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
     };
 
 
@@ -95,17 +95,9 @@ namespace PAG {
         Luz(const std::string &nombre, PropiedadesLuz p_iniciales, TipoLuz t_luz);
         ~Luz();
 
-        std::string aplicarLuz(ShaderProgram *sp, glm::mat4 matrizV) const;
+        std::string aplicarLuz(ShaderProgram *sp, glm::mat4 matrizV, bool normalMapping) const;
         void encendida_apagada();
     };
-
-
-
-
-
-
-
-
 
 } // PAG
 

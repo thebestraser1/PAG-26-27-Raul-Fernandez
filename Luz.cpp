@@ -41,7 +41,7 @@ namespace PAG {
      * Función para aplicar la luz independientemente de su tipo
      * @param sp
      */
-    std::string PAG::Luz::aplicarLuz(ShaderProgram* sp, glm::mat4 matrizV) const {
+    std::string PAG::Luz::aplicarLuz(ShaderProgram* sp, glm::mat4 matrizV, bool normalMapping) const {
 
         PropiedadesLuz propiedades_a_aplicar = PropiedadesLuz();
         if (!_encendida) {
@@ -61,7 +61,7 @@ namespace PAG {
 
         int indice_tipo_luz = static_cast<int>(_tipoLuz);
 
-        return _aplicadores[indice_tipo_luz]->aplicarLuz(propiedades_a_aplicar, *sp, matrizV);
+        return _aplicadores[indice_tipo_luz]->aplicarLuz(propiedades_a_aplicar, *sp, matrizV, normalMapping);
     }
 
 
@@ -120,9 +120,9 @@ namespace PAG {
      */
 
     /**
-     * Luz ambiental
+     * Luz ambiental (aquí no importa el normalMapping)
      */
-    std::string LuzAmbiental_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string LuzAmbiental_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV, bool normalMapping) {
         std::string nombreSubrutina = "luzAmbiental";
         asignarPropiedadesAShader(p, sp, matrizV);
         return nombreSubrutina;
@@ -133,8 +133,9 @@ namespace PAG {
     /**
      * Luz puntual
      */
-    std::string LuzPuntual_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string LuzPuntual_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV, bool normalMapping) {
         std::string nombreSubrutina = "luzPuntual";
+        if (normalMapping) nombreSubrutina = "luzPuntualNM";
         asignarPropiedadesAShader(p, sp, matrizV);
         return nombreSubrutina;
     }
@@ -143,8 +144,9 @@ namespace PAG {
     /**
      * Luz direccional
      */
-    std::string LuzDireccional_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string LuzDireccional_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV, bool normalMapping) {
         std::string nombreSubrutina = "luzDireccional";
+        if (normalMapping) nombreSubrutina = "luzDireccionalNM";
         asignarPropiedadesAShader(p, sp, matrizV);
         return nombreSubrutina;
     }
@@ -153,8 +155,9 @@ namespace PAG {
     /**
      * Foco de luz
      */
-    std::string Foco_de_Luz_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+    std::string Foco_de_Luz_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV, bool normalMapping) {
         std::string nombreSubrutina = "focoLuz";
+        if (normalMapping) nombreSubrutina = "focoLuzNM";
         asignarPropiedadesAShader(p, sp, matrizV);
         return nombreSubrutina;
     }

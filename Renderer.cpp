@@ -232,27 +232,16 @@ namespace PAG {
 
 
             //---------------------------------------------
-            //                  PAG 08
+            //              PAG 08, 09 y 10NM
             //---------------------------------------------
-            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08") {
+            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08" |
+                modelo_usado->getShaderModelo()->nombre_shader() == "pag09" |
+                modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
 
                 if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
                       || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
 
                     //    PAG 08 (gestión de material)
-                    modelo_usado->asignar_uniforms_material();
-                }
-            }
-
-            //---------------------------------------------
-            //                  PAG 09
-            //---------------------------------------------
-            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
-
-                if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
-                      || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
-
-                    //    PAG 09 (gestión de material)
                     modelo_usado->asignar_uniforms_material();
                 }
             }
@@ -334,7 +323,7 @@ namespace PAG {
             //    PAG 08 (gestión de material)
             //---------------------------------------------
             else {
-                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV()).c_str());
+                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV(), false).c_str());
                 if (id_tipoLuz == -1)
                     throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
 
@@ -346,16 +335,23 @@ namespace PAG {
 
 
         //---------------------------------------------
-        //                  PAG 09
+        //             PAG 09 y PAG 10NM
         //---------------------------------------------
-        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09" |
+            modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
 
             //---------------------------------------------
-            //    PAG 09 (gestión de subrutina de color fijo y color de textura/material)
+            //    PAG 09 y 10NM (gestión de subrutina de color fijo y color de textura/material)
             //---------------------------------------------
 
             std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
             std::string nombreSubrutinaLuz = "colorFijo";
+            bool tenerEnCuentaNormalMapping = false;
+
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM
+                && modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+                tenerEnCuentaNormalMapping = true;
+            }
 
             //Sacamos cuantas subrutinas hay (para preparar el vector)
             GLint tam = 0;
@@ -380,10 +376,10 @@ namespace PAG {
             }
 
             //---------------------------------------------
-            //    PAG 09 (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
+            //    PAG 09 y 10NM (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
             //---------------------------------------------
             else {
-                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV()).c_str());
+                GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV(), tenerEnCuentaNormalMapping).c_str());
                 if (id_tipoLuz == -1)
                     throw std::runtime_error ("No se ha podido localizar el uniform de la subrutina de luz");
 
@@ -406,7 +402,6 @@ namespace PAG {
 
             indices[subrutinaMaterial_O_Textura]  = idMaterial_O_Textura;
             glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
-
         }
     }
 

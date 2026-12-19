@@ -34,7 +34,8 @@ namespace PAG {
     enum ModoVisualizacion {
         MODELOS_ALAMBRE,
         MODELOS_RELLENOS,
-        MODELOS_CON_TEXTURA
+        MODELOS_CON_TEXTURA,
+        MODELOS_CON_TEXTURA_Y_NM
     };
 
 
@@ -63,6 +64,7 @@ namespace PAG {
         ShaderProgram _shader_modelo;
         Material* _material = nullptr;
         Textura* _textura = nullptr;
+        Textura* _normalMapping = nullptr;
 
     public:
         std::string _nombreModelo;
