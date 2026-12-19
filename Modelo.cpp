@@ -60,7 +60,7 @@ namespace PAG {
     {
         //Cargamos ficheros de shaders (vértices y fragmento)
         Assimp::Importer importador;
-        const aiScene *escena = importador.ReadFile(ruta, aiProcess_JoinIdenticalVertices | aiProcess_Triangulate | aiProcess_GenSmoothNormals);
+        const aiScene *escena = importador.ReadFile(ruta, aiProcess_JoinIdenticalVertices | aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace);
 
         if(!escena || escena->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !escena->mRootNode)
         {
@@ -99,6 +99,21 @@ namespace PAG {
             }
             else
                 _coordenadasT.emplace_back(0.0f, 0.0f);
+
+            if ( mesh->mTangents ) // Si hay tangentes, también habrá bitangentes
+            { glm::vec3 t;
+                t.x = mesh->mTangents[i].x;
+                t.y = mesh->mTangents[i].y;
+                t.z = mesh->mTangents[i].z;
+                _tangentes.push_back ( t );
+
+                glm::vec3 bt;
+                bt.x = mesh->mBitangents[i].x;
+                bt.y = mesh->mBitangents[i].y;
+                bt.z = mesh->mBitangents[i].z;
+                _bitangentes.push_back ( bt );
+            }
+
         }
 
         //Procesamos los índices

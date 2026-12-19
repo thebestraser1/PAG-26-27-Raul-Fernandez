@@ -51,6 +51,8 @@ namespace PAG {
         std::vector<glm::vec3> _vertices;
         std::vector<glm::vec3> _normales;
         std::vector<glm::vec2> _coordenadasT;
+        std::vector<glm::vec3> _tangentes;
+        std::vector<glm::vec3> _bitangentes;
         std::vector<unsigned int> _indices;
 
         glm::mat4 matrizModelado = glm::mat4(1.0f);     //Identidad
