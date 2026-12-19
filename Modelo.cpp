@@ -160,18 +160,22 @@ namespace PAG {
         glBufferData ( GL_ARRAY_BUFFER, _coordenadasT.size () * sizeof ( glm::vec2 ), _coordenadasT.data (), GL_STATIC_DRAW );
 
         //Datos de tangentes (location = 3)
-        glGenBuffers ( 1, &idVBO_tangentes );
-        glBindBuffer ( GL_ARRAY_BUFFER, idVBO_tangentes );
-        glEnableVertexAttribArray ( 3 ); //Colocamos las tangentes como atributo 3
-        glVertexAttribPointer ( 3, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
-        glBufferData ( GL_ARRAY_BUFFER, _tangentes.size () * sizeof ( glm::vec3 ), _tangentes.data (), GL_STATIC_DRAW );
+        if (!_tangentes.empty()) {
+            glGenBuffers ( 1, &idVBO_tangentes );
+            glBindBuffer ( GL_ARRAY_BUFFER, idVBO_tangentes );
+            glEnableVertexAttribArray ( 3 ); //Colocamos las tangentes como atributo 3
+            glVertexAttribPointer ( 3, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
+            glBufferData ( GL_ARRAY_BUFFER, _tangentes.size () * sizeof ( glm::vec3 ), _tangentes.data (), GL_STATIC_DRAW );
+        }
 
         //Datos de bitangentes (location = 4)
-        glGenBuffers ( 1, &idVBO_textura );
-        glBindBuffer ( GL_ARRAY_BUFFER, idVBO_textura );
-        glEnableVertexAttribArray ( 4 ); //Colocamos las tangentes como atributo 4
-        glVertexAttribPointer ( 3, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
-        glBufferData ( GL_ARRAY_BUFFER, _bitangentes.size () * sizeof ( glm::vec3 ), _bitangentes.data (), GL_STATIC_DRAW );
+        if (!_bitangentes.empty()) {
+            glGenBuffers ( 1, &idVBO_bitangentes );
+            glBindBuffer ( GL_ARRAY_BUFFER, idVBO_bitangentes );
+            glEnableVertexAttribArray ( 4 ); //Colocamos las tangentes como atributo 4
+            glVertexAttribPointer ( 4, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
+            glBufferData ( GL_ARRAY_BUFFER, _bitangentes.size () * sizeof ( glm::vec3 ), _bitangentes.data (), GL_STATIC_DRAW );
+        }
 
         //Procesamiento de índices (IBOs)
         glGenBuffers(1, &idIBO);
@@ -296,6 +300,14 @@ namespace PAG {
     }
 
     /**
+     * Función para asignar la textura
+     * @param textura
+     */
+    void Modelo::asignarTexturaNormalMapping(Textura* textura) {
+        _normalMapping = textura;
+    }
+
+    /**
      * Asignar uniform (sampler) para dibujar la textura de normal mapping (si el shader tiene muestreador)
      */
     void Modelo::asignar_uniforms_textura_normal_mapping() {
@@ -332,9 +344,25 @@ namespace PAG {
     }
 
     /**
+     * Función para devolver textura de normal mapping
+     */
+    Textura* Modelo::obtenerTexturaNormalMapping() {
+        return _normalMapping;
+    }
+
+    /**
      * Función para eliminar la asignación de textura que tiene el modelo (no elimina la textura)
      */
     void Modelo::eliminarTextura() {
         _textura = nullptr;
     }
+
+    /**
+     * Función para eliminar la asignación de texturaNM que tiene el modelo (no elimina la textura)
+     */
+    void Modelo::eliminarTexturaNormalMapping() {
+        _normalMapping = nullptr;
+    }
+
+
 } // PAG

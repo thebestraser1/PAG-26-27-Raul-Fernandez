@@ -125,7 +125,7 @@ namespace PAG {
 
                     const bool sinLuces = (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) || _luces.empty();
 
-                    if (sinLuces) {
+                    if (sinLuces || modelo->getShaderModelo()->nombre_shader() == "pag07") {
                         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
                         controlar_subrutinas_modelo(modelo);
                         modelo->Dibujar();
@@ -141,7 +141,8 @@ namespace PAG {
                             }
 
                             if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
-                                modelo->getShaderModelo()->nombre_shader() == "pag09") {
+                                modelo->getShaderModelo()->nombre_shader() == "pag09" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag10nm") {
                                 controlar_subrutinas_modelo(modelo, luz);
                                 }
 
@@ -175,12 +176,13 @@ namespace PAG {
 
 
         //---------------------------------------------
-        //        PAG 05, PAG 07, PAG 08 y PAG 09
+        //   PAG 05, PAG 07, PAG 08, PAG 09 y PAG 10NM
         //---------------------------------------------
         } else if (modelo_usado->getShaderModelo()->nombre_shader() == "pag05"
                    || modelo_usado->getShaderModelo()->nombre_shader() == "pag07"
                    || modelo_usado->getShaderModelo()->nombre_shader() == "pag08"
-                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag09") {
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag09"
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
             //Uniforms del vertex_shader
 
             // En este caso, extraemos las matrices de modelado, visión y proyección
@@ -391,7 +393,8 @@ namespace PAG {
 
 
             //En cualquier caso, hay que elegir entre color de material o de textura
-            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
+            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()
+                || _modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM && modelo_usado->tieneTextura()) {
                 nombreSubrutinaMaterial_Textura = "colorTextura";
             }
 
@@ -744,10 +747,17 @@ namespace PAG {
 
                                 Modelo *modelo = new Modelo(nombreModelo, rutaModelo.c_str(), nombreShader, {x,y,z});
 
-                                std::cout << "Se ha añadido un nuevo modelo: " << nombreModelo << std::endl;
+                                modelo->asignarTexturaNormalMapping(new Textura("trex_normal_map", "mapas_normales/trex_normal_map.png"));
+                                _modoVisualizacion = ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM;
 
                                 //Una vez se ha cargado bien, lo añadimos al vector de modelos
-                                _modelos.push_back(modelo);
+                                if (modelo) {
+                                    std::cout << "Se ha añadido un nuevo modelo: " << nombreModelo << std::endl;
+                                    _modelos.push_back(modelo);
+                                }else {
+                                    std::cout << "--------------------\n" << "EXCEPCIÓN: " << "No se pudo cargar el modelo" <<
+                                        "\n--------------------\n" << std::endl;
+                                }
                             } catch (std::exception &e) {
                                 std::cout << "--------------------\n" << "EXCEPCIÓN: " << e.what() <<
                                         "\n--------------------\n" << std::endl;

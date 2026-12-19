@@ -84,15 +84,19 @@ namespace PAG {
         void asignarMaterial(Material* textura);
         Material* obtenerMaterial() const;
         void asignar_uniforms_material() const;
-        void asignar_uniforms_textura();
-        void asignar_uniforms_textura_normal_mapping();
         void eliminarMaterial();
 
         void asignarTextura(Textura *textura);
+        void asignar_uniforms_textura();
         bool tieneTextura();
-        bool tieneTexturaNormalMapping();
         Textura *obtenerTextura();
         void eliminarTextura();
+
+        void asignarTexturaNormalMapping(Textura *normalMapping);
+        void asignar_uniforms_textura_normal_mapping();
+        bool tieneTexturaNormalMapping();
+        Textura *obtenerTexturaNormalMapping();
+        void eliminarTexturaNormalMapping();
 
     private:
         bool cargar_shader_program(std::string ruta);
