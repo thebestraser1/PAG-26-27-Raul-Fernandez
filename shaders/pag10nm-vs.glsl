@@ -13,8 +13,8 @@ layout (location = 4) in vec3 bitangente;   /*Adición de bitangentes*/
 uniform mat4 matrizMVP;
 uniform mat4 mModelView;
 uniform mat4 matrizMVit;
-uniform vec3 luzPos;                        /*Posicion de la luz en el espacio de vision*/
-uniform vec3 luzDir;                        /*Direccion de la luz en el espacio de vision*/
+uniform vec3 luzPosVertex;                        /*Posicion de la luz en el espacio de vision*/
+uniform vec3 luzDirVertex;                        /*Direccion de la luz en el espacio de vision*/
 
 /* Salidas */
 
@@ -43,6 +43,6 @@ void main ()
     vec3 bitangenteMV = normalize ( vec3 ( mModelView * vec4 ( bitangente, 0 )));  /*No calculo la bitangente, la da el modelo*/
     mat3 TBN = transpose ( mat3 ( tangenteMV, bitangenteMV, normalMV ));
     salida.posicionTg = TBN * vec3 (salida.posicionV);
-    salida.direccionTg = TBN * luzDir;
-    salida.posLuzTg = TBN * luzPos;
+    salida.direccionTg = TBN * luzDirVertex;
+    salida.posLuzTg = TBN * luzPosVertex;
 }

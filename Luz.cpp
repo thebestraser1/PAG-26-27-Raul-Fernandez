@@ -88,6 +88,8 @@ namespace PAG {
         GLint lightPosition_asignar = glGetUniformLocation(sp.id_sp(), "lightPosition");
         GLint lightDirection_asignar = glGetUniformLocation(sp.id_sp(), "lightDirection");
         GLint spotAngle_asignar = glGetUniformLocation(sp.id_sp(), "spotAngle");
+        GLint lightPosVertexShader_asignar = glGetUniformLocation(sp.id_sp(), "luzPosVertex");
+        GLint lightDirVertexShader_asignar = glGetUniformLocation(sp.id_sp(), "luzDirVertex");
 
         if (Ia_asignar != -1)
             glUniform3fv(Ia_asignar, 1, &p.Ia[0]);
@@ -108,6 +110,19 @@ namespace PAG {
 
             //Importante multiplicar por la matriz de visión (se hace aquí porque es un uniform --> una sola vez)
             glUniform3fv(lightDirection_asignar, 1, &glm::vec3(matrizV * glm::vec4(direccionLuz, 0.0f))[0]);
+        }
+
+        if (lightPosVertexShader_asignar != -1) {
+            //Importante multiplicar por la matriz de visión (se hace aquí porque es un uniform --> una sola vez)
+            glUniform3fv(lightPosVertexShader_asignar, 1, &glm::vec3(matrizV * glm::vec4(p.p, 1.0f))[0]);
+        }
+
+        if (lightDirVertexShader_asignar != -1) {
+            //Se normaliza la dirección de luz (para no hacerlo repetidamente en el shader --> más eficiente)
+            glm::vec3 direccionLuz = glm::normalize(p.d);
+
+            //Importante multiplicar por la matriz de visión (se hace aquí porque es un uniform --> una sola vez)
+            glUniform3fv(lightDirVertexShader_asignar, 1, &glm::vec3(matrizV * glm::vec4(direccionLuz, 0.0f))[0]);
         }
 
         if (spotAngle_asignar != -1)

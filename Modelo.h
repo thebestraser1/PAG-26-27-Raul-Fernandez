@@ -84,10 +84,13 @@ namespace PAG {
         void asignarMaterial(Material* textura);
         Material* obtenerMaterial() const;
         void asignar_uniforms_material() const;
+        void asignar_uniforms_textura();
+        void asignar_uniforms_textura_normal_mapping();
         void eliminarMaterial();
 
         void asignarTextura(Textura *textura);
         bool tieneTextura();
+        bool tieneTexturaNormalMapping();
         Textura *obtenerTextura();
         void eliminarTextura();
 
@@ -96,7 +99,6 @@ namespace PAG {
         bool cargar_modelo(std::string ruta);
         void procesarMalla(aiMesh *mesh);
         void creaVAO(std::vector<glm::vec3> vertices, std::vector<glm::vec3> normales, std::vector<unsigned int> indices);
-        void asignar_uniforms_textura() const;
 
 
 

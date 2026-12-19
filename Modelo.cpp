@@ -194,11 +194,6 @@ namespace PAG {
      * Función para dibujar el VAO del modelo (cuando el Renderer lo necesite)
      */
     void Modelo::Dibujar() {
-
-        if (tieneTextura()) {
-            asignar_uniforms_textura();
-        }
-
         glBindVertexArray(idVAO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
         glDrawElements(GL_TRIANGLES, _indices.size(), GL_UNSIGNED_INT, nullptr);
@@ -286,15 +281,32 @@ namespace PAG {
     }
 
     /**
-     * Asignar uniform (sampler) para dibujar la textura
+     * Asignar uniform (sampler) para dibujar la textura (si el shader tiene muestreador)
      */
-    void Modelo::asignar_uniforms_textura() const {
-        GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreador" );
-        if (posicion != -1) {
-            glUniform1i ( posicion, 0 ); //Le dice al muestreador que lea la unidad de textura 0
+    void Modelo::asignar_uniforms_textura() {
+        if (tieneTextura()) {
+            GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreadorTextura" );
+            if (posicion != -1) {
+                glUniform1i ( posicion, 0 ); //Le dice al muestreador que lea la unidad de textura 0
 
-            glActiveTexture ( GL_TEXTURE0 );
-            glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );  //Pongo como textura 0, el id de la textura
+                glActiveTexture ( GL_TEXTURE0 );
+                glBindTexture ( GL_TEXTURE_2D, _textura->_idTextura );  //Pongo como textura 0, el id de la textura
+            }
+        }
+    }
+
+    /**
+     * Asignar uniform (sampler) para dibujar la textura de normal mapping (si el shader tiene muestreador)
+     */
+    void Modelo::asignar_uniforms_textura_normal_mapping() {
+        if (tieneTexturaNormalMapping()) {
+            GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreadorNormal" );
+            if (posicion != -1) {
+                glUniform1i ( posicion, 1 ); //Le dice al muestreador que lea la unidad de textura 0
+
+                glActiveTexture ( GL_TEXTURE1 );
+                glBindTexture ( GL_TEXTURE_2D, _normalMapping->_idTextura );  //Pongo como textura 0, el id de la textura
+            }
         }
     }
 
@@ -303,6 +315,13 @@ namespace PAG {
      */
     bool Modelo::tieneTextura() {
         return _textura != nullptr;
+    }
+
+    /**
+     * Función para saber si el modelo tiene una textura de normal mapping asociada
+     */
+    bool Modelo::tieneTexturaNormalMapping() {
+        return _normalMapping != nullptr;
     }
 
     /**

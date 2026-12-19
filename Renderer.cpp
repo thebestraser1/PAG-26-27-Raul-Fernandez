@@ -241,8 +241,10 @@ namespace PAG {
                 if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
                       || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
 
-                    //    PAG 08 (gestión de material)
+                    // (gestión de material)
                     modelo_usado->asignar_uniforms_material();
+                    modelo_usado->asignar_uniforms_textura();
+                    modelo_usado->asignar_uniforms_textura_normal_mapping();
                 }
             }
 
