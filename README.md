@@ -1949,14 +1949,18 @@ de la escena y rotar `position` (respecto al eje que corresponda). Se agrupa tod
         glm::vec3 nueva_u = glm::normalize(glm::cross(up, nuevo_n));
         glm::vec3 nueva_v = glm::cross(nuevo_n, nueva_u);
 
-        glm::bvec3 son_colineales = glm::epsilonEqual(nueva_v, up, glm::epsilon<float>());
+        glm::bvec3 son_colineales = glm::epsilonEqual(abs(nuevo_n), up, glm::epsilon<float>());
 
         if (glm::all(son_colineales)) {
-            up = glm::vec3(0,0,1);
-
-        }else {
-            up = glm::vec3(0,1,0);
+            //Si son colineales, según la teoría, si son del mismo sentido es Zxn y si no, -Zxn
+            //Vemos si son del mismo sentido con el producto escalar
+            if (glm::dot(up, nuevo_n) >= 0) {
+                up = glm::vec3(0,0,1);
+            }else {
+                up = glm::vec3(0,0,-1);
+            }
         }
+        
         position = nueva_position;
     }
 
@@ -1967,10 +1971,10 @@ actúan con el punto _lookAt_ y el cambio se aplica a la posición de la cámara
 
 Sin embargo, la implementación del Orbit en vertical gestiona los vectores colineales de otra manera. Aquí se ha optado por
 hacer que cambie el vector de referencia para montar el sistema de coordenadas de cámara si se ve que se va a producir el 
-conflicto entre `v` y `up` (en un rango determinado por epsilon).
+conflicto entre `v` y `up` (en un rango determinado por epsilon) ya sea cuando apuntan en el mismo sentido o en el opuesto.
 
-De esta manera, cuando `v` y `up`son colineales, se toma al vector Z como referencia (con el que también se puede sacar `u`
-en esa circunstancia). Cuando dejan de ser colineales, se deja el vector up como estaba.
+De esta manera, cuando `v` y `up`son colineales, se toma al vector Z (o -Z si apuntan en sentidos contrarios) como referencia 
+(con el que también se puede sacar `u` en esa circunstancia). Cuando dejan de ser colineales, se deja el vector up como estaba.
 
 ### Implementación de movimientos de cámara por ratón
 
