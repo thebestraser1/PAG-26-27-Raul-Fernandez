@@ -35,6 +35,15 @@ namespace PAG {
         if (idVAO != 0) {
             glDeleteVertexArrays(1, &idVAO);
         }
+
+        delete _material;
+        _material = nullptr;
+
+        delete _textura;
+        _textura = nullptr;
+
+        delete _normalMapping;
+        _normalMapping = nullptr;
     }
 
     /**
@@ -125,14 +134,14 @@ namespace PAG {
             }
         }
 
-        creaVAO(_vertices, _normales, _indices);
+        creaVAO();
     }
 
 
     /**
      * Función para crear el VAO para el modelo a renderizar. Lo hace con VBO NO ENTRELAZADO
      */
-    void PAG::Modelo::creaVAO(std::vector<glm::vec3> vertices, std::vector<glm::vec3> normales, std::vector<unsigned int> indices) {
+    void PAG::Modelo::creaVAO() {
 
         //Generación y activación del VAO
         glGenVertexArrays(1, &idVAO);
@@ -143,14 +152,14 @@ namespace PAG {
         glBindBuffer(GL_ARRAY_BUFFER, idVBO_posiciones);
         glEnableVertexAttribArray(0); //Colocamos posición de vértices como atributo 0
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(glm::vec3), vertices.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, _vertices.size() * sizeof(glm::vec3), _vertices.data(), GL_STATIC_DRAW);
 
         //Datos de color (location = 1)
         glGenBuffers(1, &idVBO_normales);
         glBindBuffer(GL_ARRAY_BUFFER, idVBO_normales);
         glEnableVertexAttribArray(1); //Colocamos color de vértices como atributo 1
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
-        glBufferData(GL_ARRAY_BUFFER, normales.size() * sizeof(glm::vec3), normales.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, _normales.size() * sizeof(glm::vec3), _normales.data(), GL_STATIC_DRAW);
 
         //Datos de textura (location = 2)
         glGenBuffers ( 1, &idVBO_textura );
@@ -180,7 +189,7 @@ namespace PAG {
         //Procesamiento de índices (IBOs)
         glGenBuffers(1, &idIBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, _indices.size() * sizeof(unsigned int), _indices.data(), GL_STATIC_DRAW);
     }
 
 

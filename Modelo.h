@@ -102,7 +102,7 @@ namespace PAG {
         bool cargar_shader_program(std::string ruta);
         bool cargar_modelo(std::string ruta);
         void procesarMalla(aiMesh *mesh);
-        void creaVAO(std::vector<glm::vec3> vertices, std::vector<glm::vec3> normales, std::vector<unsigned int> indices);
+        void creaVAO();
 
 
 

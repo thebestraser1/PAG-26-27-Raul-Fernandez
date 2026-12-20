@@ -51,6 +51,14 @@ namespace PAG {
             }
             _texturas.clear();
         }
+
+        if (!_mapasNormales.empty()) {
+            for (Textura *textura: _texturas) {
+                delete textura;
+                textura = nullptr;
+            }
+            _texturas.clear();
+        }
     }
 
 
