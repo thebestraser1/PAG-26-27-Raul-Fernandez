@@ -352,8 +352,10 @@ namespace PAG {
             std::string nombreSubrutinaLuz = "colorFijo";
             bool tenerEnCuentaNormalMapping = false;
 
+            //Solo cuando el modo NM esté seleccionado y el modelo tenga textura, se ve el Normal Mapping en PAG 10NM
             if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM
-                && modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+                && modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm"
+                && modelo_usado->tieneTextura()) {
                 tenerEnCuentaNormalMapping = true;
             }
 
