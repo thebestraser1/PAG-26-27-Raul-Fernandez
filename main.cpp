@@ -242,9 +242,10 @@ int main() {
     auto *ventana_texto_shader = new PAG::VentanaCargaModeloYShader(10, 130, true);
     auto *ventana_trasformaciones_modelos = new PAG::VentanaTrasformacionesModelos(10, 160, true);
     auto *ventana_materiales = new PAG::VentanaGestionMateriales(10,190, true);
-    auto *ventana_modo_modelos = new PAG::VentanaVisualizModelos(10,220, true);
-    auto *ventana_gestion_luces = new PAG::VentanaLuces(10,250, true);
-    auto *ventana_gestion_texturas = new PAG::VentanaGestionTexturas(10,280, true);
+    auto *ventana_modo_modelos = new PAG::VentanaVisualizModelos(1000,10, true);
+    auto *ventana_gestion_luces = new PAG::VentanaLuces(10,220, true);
+    auto *ventana_gestion_texturas = new PAG::VentanaGestionTexturas(10,250, true);
+    auto *ventana_gestion_mapaNormales = new PAG::VentanaGestionTexturasNM(10,280, true);
 
     std::vector<PAG::Ventanas*> ventanas = {
         ventana_mensajes,
@@ -256,7 +257,8 @@ int main() {
         ventana_materiales,
         ventana_modo_modelos,
         ventana_gestion_luces,
-        ventana_gestion_texturas
+        ventana_gestion_texturas,
+        ventana_gestion_mapaNormales
     };
 
     //Añadimos que el Renderer esté pendiente de los cambios en estas ventanas

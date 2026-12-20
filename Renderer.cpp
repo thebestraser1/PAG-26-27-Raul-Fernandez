@@ -631,7 +631,7 @@ namespace PAG {
 
                     bool* esta_pidiendo_materiales = va_arg(args, bool*);
 
-                    if (esta_pidiendo_materiales) {
+                    if (*esta_pidiendo_materiales) {
                         std::vector<Material*>* materiales = va_arg(args, std::vector<Material*>*);
                         for (Material* material : _materiales) {
                             materiales->push_back(material);
@@ -653,7 +653,10 @@ namespace PAG {
 
                     int* modo_visualizacion = va_arg(args, int*);
 
-                    if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA) {
+                    if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM) {
+                        *modo_visualizacion = 3;
+                    }
+                    else if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA) {
                         *modo_visualizacion = 2;
                     }else if (_modoVisualizacion == ModoVisualizacion::MODELOS_RELLENOS){
                         *modo_visualizacion = 1;
@@ -682,25 +685,89 @@ namespace PAG {
                     std::va_list args;
                     va_start(args, ventana_pidiendo);
 
-                    bool* esta_pidiendo_texturas = va_arg(args, bool*);
+                    PAG::TipoAccionTextura* tipo_accion = va_arg(args, PAG::TipoAccionTextura*);
 
-                    if (esta_pidiendo_texturas) {
-                        std::vector<Textura*>* texturas = va_arg(args, std::vector<Textura*>*);
-                        for (Textura* textura : _texturas) {
-                            texturas->push_back(textura);
+                    switch (*tipo_accion) {
+                        case (TipoAccionTextura::Pedir_datos): {
+
+                            bool* esta_pidiendo_texturas = va_arg(args, bool*);
+
+                            if (*esta_pidiendo_texturas) {
+                                std::vector<Textura*>* texturas = va_arg(args, std::vector<Textura*>*);
+                                for (Textura* textura : _texturas) {
+                                    texturas->push_back(textura);
+                                }
+                            }else {
+                                std::vector<const char*>* nombresModelos = va_arg(args, std::vector<const char*>*);
+                                nombresModelos->clear();
+                                for (Modelo* modelo : _modelos) {
+                                    nombresModelos->push_back(modelo->_nombreModelo.c_str());
+                                }
+                            }
+                            break;
                         }
-                    }else {
-                        std::vector<const char*>* nombresModelos = va_arg(args, std::vector<const char*>*);
-                        nombresModelos->clear();
-                        for (Modelo* modelo : _modelos) {
-                            nombresModelos->push_back(modelo->_nombreModelo.c_str());
+
+                        case (TipoAccionTextura::Comprobar_modo_visualizacion_renderer): {
+                            bool* mostrarVentana = va_arg(args, bool*);
+
+                            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA || _modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM) {
+                                *mostrarVentana = true;
+                            }else {
+                                std::cout << _modoVisualizacion << std::endl;
+                                *mostrarVentana = false;
+                            }
+                            break;
                         }
+
+                        default: ;
                     }
 
                     va_end(args);
                     break;
                 }
-                default: ;
+
+                case TipoVentana::V_Gestion_NM: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    PAG::TipoAccionTextura* tipo_accion = va_arg(args, PAG::TipoAccionTextura*);
+
+                    switch (*tipo_accion) {
+                        case (TipoAccionTextura::Pedir_datos): {
+                            bool* esta_pidiendo_texturas = va_arg(args, bool*);
+
+                            if (*esta_pidiendo_texturas) {
+                                std::vector<Textura*>* mapaNormales = va_arg(args, std::vector<Textura*>*);
+                                for (Textura* mapaNormal : _mapasNormales) {
+                                    mapaNormales->push_back(mapaNormal);
+                                }
+                            }else {
+                                std::vector<const char*>* nombresModelos = va_arg(args, std::vector<const char*>*);
+                                nombresModelos->clear();
+                                for (Modelo* modelo : _modelos) {
+                                    nombresModelos->push_back(modelo->_nombreModelo.c_str());
+                                }
+                            }
+                            break;
+                        }
+
+                        case (TipoAccionTextura::Comprobar_modo_visualizacion_renderer): {
+                            bool* mostrarVentana = va_arg(args, bool*);
+
+                            if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM) {
+                                *mostrarVentana = true;
+                            }else {
+                                *mostrarVentana = false;
+                            }
+                            break;
+                        }
+
+                        default: ;
+                    }
+
+                    va_end(args);
+                    break;
+                }
             }
 
             /**
@@ -748,9 +815,6 @@ namespace PAG {
                                 float z = distribucion(_genRandomPos);
 
                                 Modelo *modelo = new Modelo(nombreModelo, rutaModelo.c_str(), nombreShader, {x,y,z});
-
-                                modelo->asignarTexturaNormalMapping(new Textura("trex_normal_map", "mapas_normales/trex_normal_map.png"));
-                                _modoVisualizacion = ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM;
 
                                 //Una vez se ha cargado bien, lo añadimos al vector de modelos
                                 if (modelo) {
@@ -912,7 +976,10 @@ namespace PAG {
 
                     int *modoVisualizacion = va_arg(args, int*);
 
-                    if (*modoVisualizacion == 2) {
+                    if (*modoVisualizacion == 3) {
+                        _modoVisualizacion = ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM;
+                    }
+                    else if (*modoVisualizacion == 2) {
                         _modoVisualizacion = ModoVisualizacion::MODELOS_CON_TEXTURA;
                     }
                     else if (*modoVisualizacion == 1) {
@@ -1025,6 +1092,72 @@ namespace PAG {
 
                             if (textura_asignar != nullptr && modelo_asignar != nullptr) {
                                 modelo_asignar->asignarTextura(textura_asignar);
+                                std::cout << "Se ha asignado la textura: " << nombreTextura_asignar <<
+                                            " a el modelo " << nombreModelo_asignar << std::endl;
+                            }else {
+                                std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "El nombre de la textura o del modelo no existen para su asignación. Estos son: "
+                                        << nombreTextura_asignar << " <--> " << nombreModelo_asignar <<
+                                        "\n--------------------\n" << std::endl;
+                            }
+
+                            break;
+                        }
+                    }
+
+                    va_end(args);
+                    break;
+                }
+
+                case TipoVentana::V_Gestion_NM: {
+                    std::va_list args;
+                    va_start(args, ventana_pidiendo);
+
+                    PAG::TipoAccionTextura* tipo_accion = va_arg(args, PAG::TipoAccionTextura*);
+
+                    switch (*tipo_accion) {
+                        case (TipoAccionTextura::Anadir_textura): {
+                            //Atributos de la textura
+                            std::string nombreTextura(va_arg(args, char*));
+                            std::string rutaTextura(va_arg(args, char*));
+
+                            //Añadimos la textura (si el nombre no existe)
+                            if (comprobar_mapaNormales_mismo_nombre(nombreTextura)) {
+                                try {
+                                    _mapasNormales.push_back(new Textura(nombreTextura, rutaTextura));
+                                    std::cout << "Se ha añadido una nueva textura: " << nombreTextura << std::endl;
+                                }catch (std::runtime_error e) {
+                                    std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "Error en textura: " << e.what() <<
+                                        "\n--------------------\n" << std::endl;
+                                }
+                            }else {
+                                std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
+                                        "Ya hay una textura con el nombre: " << nombreTextura <<
+                                        "\n--------------------\n" << std::endl;
+                            }
+                            break;
+                        }
+                        case TipoAccionTextura::Borrar_textura: {
+
+                            std::string nombreTextura(va_arg(args, char*));
+
+                            desasignarMapaNormalesModelos(nombreTextura);
+                            borrar_mapaNormales_por_nombre(nombreTextura);
+
+                            break;
+                        }
+
+                        case TipoAccionTextura::Asignar_textura: {
+
+                            std::string nombreTextura_asignar(va_arg(args, char*));
+                            std::string nombreModelo_asignar(va_arg(args, char*));
+
+                            Textura* textura_asignar = obtener_mapaNormales_por_nombre(nombreTextura_asignar);
+                            Modelo* modelo_asignar = obtener_modelo_por_nombre(nombreModelo_asignar);
+
+                            if (textura_asignar != nullptr && modelo_asignar != nullptr) {
+                                modelo_asignar->asignarTexturaNormalMapping(textura_asignar);
                                 std::cout << "Se ha asignado la textura: " << nombreTextura_asignar <<
                                             " a el modelo " << nombreModelo_asignar << std::endl;
                             }else {
@@ -1236,6 +1369,59 @@ namespace PAG {
     bool Renderer::comprobar_texturas_mismo_nombre(const std::string& nombreTextura) {
         for (Textura *textura: _texturas) {
             if (textura->nombre == nombreTextura) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+
+    /**
+     * Función para obtener un mapa de normales por nombre
+     */
+    void Renderer::desasignarMapaNormalesModelos(const std::string &nombreMapaNormales) const {
+        for (Modelo* _modelo : _modelos) {
+            if (_modelo->tieneTexturaNormalMapping() && _modelo->obtenerTexturaNormalMapping()->nombre == nombreMapaNormales) {
+                _modelo->eliminarTexturaNormalMapping();
+            }
+        }
+    }
+
+    /**
+    * Función para borrar un mapa de normales por nombre
+    */
+    void Renderer::borrar_mapaNormales_por_nombre(const std::string &nombreMapaNormales) {
+        for (size_t i = 0; i < _mapasNormales.size(); i++) {
+            if (_mapasNormales[i]->nombre == nombreMapaNormales) {
+                delete _mapasNormales[i];
+                _mapasNormales.erase(_mapasNormales.begin() + i);
+
+                std::cout << "Se ha borrado el mapa de normales " << nombreMapaNormales << std::endl;
+                return;
+            }
+        }
+    }
+
+    /**
+     * Función para obtener un mapa de normales por nombre
+     */
+    Textura *Renderer::obtener_mapaNormales_por_nombre(const std::string &nombreMapaNormales) const {
+        for (Textura *mapa : _mapasNormales) {
+            if (mapa->nombre == nombreMapaNormales) {
+                return mapa;
+            }
+        }
+
+        return nullptr;
+    }
+
+    /**
+     * Función para comprobar si ya hay un mapa de normales con un nombre determinado
+     * (devuelve true si el nombre está libre, igual que comprobar_texturas_mismo_nombre)
+     */
+    bool Renderer::comprobar_mapaNormales_mismo_nombre(const std::string &nombreMapaNormales) {
+        for (Textura *mapa : _mapasNormales) {
+            if (mapa->nombre == nombreMapaNormales) {
                 return false;
             }
         }

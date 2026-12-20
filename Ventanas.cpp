@@ -735,7 +735,7 @@ namespace PAG {
                     std::vector<const char *> nombreMateriales;
                     bool estoy_pidiendo_materiales = true;
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales,
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, &estoy_pidiendo_materiales,
                                                &materiales);
 
 
@@ -812,7 +812,7 @@ namespace PAG {
                     std::vector<const char *> nombreMateriales;
                     bool estoy_pidiendo_materiales = true;
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales,
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, &estoy_pidiendo_materiales,
                                                &materiales);
 
                     for (Material *material: materiales) {
@@ -838,7 +838,7 @@ namespace PAG {
                     std::vector<const char *> nombreModelos;
                     estoy_pidiendo_materiales = false;
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, estoy_pidiendo_materiales,
+                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Materiales, true, &estoy_pidiendo_materiales,
                                                &nombreModelos);
 
                     //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
@@ -913,7 +913,7 @@ namespace PAG {
 
             ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
 
-            int modoVisualizacion = 0; // TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
+            int modoVisualizacion = 0; // NM = 3, TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
 
             _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, true, &modoVisualizacion);
 
@@ -929,6 +929,10 @@ namespace PAG {
             }
 
             if (ImGui::RadioButton("Textura", &modoVisualizacion, 2)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+
+            if (ImGui::RadioButton("Textura + Normal Mapping", &modoVisualizacion, 3)) {
                 _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
             }
         }
@@ -1152,11 +1156,11 @@ namespace PAG {
         this->pos_y = y;
         this->minimizada = minimizada;
 
-        std::string carpetaModelos = "texturas";
+        std::string carpetaTexturas = "texturas";
 
         //Buscador de modelos
         _file_browser = ImGui::FileBrowser();
-        _file_browser.SetPwd(std::filesystem::current_path() / carpetaModelos);
+        _file_browser.SetPwd(std::filesystem::current_path() / carpetaTexturas);
         _file_browser.SetTitle("Buscador de texturas .png");
         _file_browser.SetTypeFilters({".png"});
     }
@@ -1170,198 +1174,442 @@ namespace PAG {
         ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
         ImGui::SetNextWindowSize(ImVec2(350, 0));   //Para que sea legible la ventana
 
-        if (ImGui::Begin("Gestion de texturas", nullptr)) {
-            if (ImGui::BeginTabBar("Mis_Pestanas")) {
+        TipoAccionTextura pedirModoVisualizacion = TipoAccionTextura::Comprobar_modo_visualizacion_renderer;
+        bool mostrarVentana = true;
+        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, &pedirModoVisualizacion, &mostrarVentana);
 
-                //--------------------
-                // Pestaña para añadir
-                //--------------------
-                if (ImGui::BeginTabItem("Añadir")) {
-                    _accion_actual = TipoAccionTextura::Anadir_textura;
-                    ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+        if (mostrarVentana) {
+            if (ImGui::Begin("Gestion de texturas", nullptr)) {
+                if (ImGui::BeginTabBar("Mis_Pestanas")) {
 
-                    ImGui::Text("Directorio de textura:");
+                    //--------------------
+                    // Pestaña para añadir
+                    //--------------------
+                    if (ImGui::BeginTabItem("Añadir")) {
+                        _accion_actual = TipoAccionTextura::Anadir_textura;
+                        ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
 
-                    if (ImGui::Button("Buscar Textura")) {
-                        _file_browser.Open();
-                    }
+                        ImGui::Text("Directorio de textura:");
 
-                    if (!_rutaTextura.empty()) {
-                        ImGui::Text("Nombre de fichero:");
-                        _nombre_textura_anadir = _rutaTextura.substr(_rutaTextura.find_last_of("\\/") + 1);
-                        ImGui::TextDisabled(_nombre_textura_anadir.c_str());
-                        _botonCargaPresionado = ImGui::Button("Cargar");
-                    }
-
-                    if (_rutaTextura.empty()) {
-                        ImGui::BeginDisabled();
-                        ImGui::Button("Cargar");
-                        ImGui::EndDisabled();
-                    }
-
-                    if (_botonCargaPresionado) {
-                        std::cout << "Textura a cargar: " << _rutaTextura << std::endl;
-                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual, _nombre_textura_anadir.c_str(), _rutaTextura.c_str());
-                        _rutaTextura.clear();
-                        _nombre_textura_anadir.clear();
-                        _botonCargaPresionado = false;
-                    }
-
-                    ImGui::EndTabItem();
-                }
-
-                //--------------------
-                // Pestaña para borrar
-                //--------------------
-                if (ImGui::BeginTabItem("Borrar")) {
-                    _accion_actual = TipoAccionTextura::Borrar_textura;
-                    ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
-
-                    //Duplico fragmento de código para el combo de texturas
-                    //-------------------------------------------------------
-
-                    //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
-                    //se hagan en tiempo real en la ventana)
-                    std::vector<Textura *> texturas;
-                    std::vector<const char *> nombreTexturas;
-                    bool estoy_pidiendo_textura = true;
-
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
-                                               &texturas);
-
-                    //Buscamos si existe el nombre que se tenía
-                    bool nombreSigueExistiendo = false;
-
-                    for (Textura *textura: texturas) {
-                        if (textura->nombre == _nombreTexturaSeleccionada) {
-                            nombreSigueExistiendo = true;
+                        if (ImGui::Button("Buscar Textura")) {
+                            _file_browser.Open();
                         }
 
-                        //De paso (en este bucle) relleno los nombres que tendrá el combo
-                        nombreTexturas.push_back(textura->nombre.c_str());
-                    }
-
-                    if (!nombreSigueExistiendo && !texturas.empty()) {
-                        //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
-                        _indiceTexturaSeleccionada = 0;
-                        _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
-                    }
-
-                    if (!texturas.empty()) {
-                        ImGui::Text("Textura a borrar:");
-
-                        if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
-                                         nombreTexturas.data(),
-                                         (int) texturas.size())) {
-                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
-                            _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
-                                         }
-
-                        if (ImGui::Button("Borrar textura")) {
-                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
-                                                   _nombreTexturaSeleccionada.c_str());
-
+                        if (!_rutaTextura.empty()) {
+                            ImGui::Text("Nombre de fichero:");
+                            _nombre_textura_anadir = _rutaTextura.substr(_rutaTextura.find_last_of("\\/") + 1);
+                            ImGui::TextDisabled(_nombre_textura_anadir.c_str());
+                            _botonCargaPresionado = ImGui::Button("Cargar");
                         }
 
-                    } else {
-                        ImGui::Text("   No existe ninguna textura   ");
+                        if (_rutaTextura.empty()) {
+                            ImGui::BeginDisabled();
+                            ImGui::Button("Cargar");
+                            ImGui::EndDisabled();
+                        }
+
+                        if (_botonCargaPresionado) {
+                            std::cout << "Textura a cargar: " << _rutaTextura << std::endl;
+                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual, _nombre_textura_anadir.c_str(), _rutaTextura.c_str());
+                            _rutaTextura.clear();
+                            _nombre_textura_anadir.clear();
+                            _botonCargaPresionado = false;
+                        }
+
+                        ImGui::EndTabItem();
                     }
 
-                    ImGui::EndTabItem();
-                }
+                    //--------------------
+                    // Pestaña para borrar
+                    //--------------------
+                    if (ImGui::BeginTabItem("Borrar")) {
+                        _accion_actual = TipoAccionTextura::Borrar_textura;
+                        ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
 
+                        //Duplico fragmento de código para el combo de texturas
+                        //-------------------------------------------------------
 
-                //---------------------------------------------
-                //Pestaña para asignar la textura a un modelo
-                //---------------------------------------------
-                if (ImGui::BeginTabItem("Asignar")) {
-                    _accion_actual = TipoAccionTextura::Asignar_textura;
+                        //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                        //se hagan en tiempo real en la ventana)
+                        std::vector<Textura *> texturas;
+                        std::vector<const char *> nombreTexturas;
+                        bool estoy_pidiendo_textura = true;
+                        TipoAccionTextura pedirDatos = TipoAccionTextura::Pedir_datos;
 
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, &pedirDatos, &estoy_pidiendo_textura,
+                                                   &texturas);
 
-                    //Duplico fragmento de código para el combo de texturas
-                    //-------------------------------------------------------
+                        //Buscamos si existe el nombre que se tenía
+                        bool nombreSigueExistiendo = false;
 
-                    //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
-                    //se hagan en tiempo real en la ventana)
-                    std::vector<Textura *> texturas;
-                    std::vector<const char *> nombreTexturas;
-                    bool estoy_pidiendo_textura = true;
+                        for (Textura *textura: texturas) {
+                            if (textura->nombre == _nombreTexturaSeleccionada) {
+                                nombreSigueExistiendo = true;
+                            }
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
-                                               &texturas);
+                            //De paso (en este bucle) relleno los nombres que tendrá el combo
+                            nombreTexturas.push_back(textura->nombre.c_str());
+                        }
 
-                    for (Textura *textura: texturas) {
-                        nombreTexturas.push_back(textura->nombre.c_str());
-                    }
-
-                    if (!texturas.empty()) {
-                        ImGui::Text("Textura seleccionada:               ");
-
-                        if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
-                                         nombreTexturas.data(),
-                                         (int) texturas.size())) {
-                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                        if (!nombreSigueExistiendo && !texturas.empty()) {
+                            //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                            _indiceTexturaSeleccionada = 0;
                             _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
                         }
-                    } else {
-                        ImGui::Text("   No existe ninguna textura   ");
-                    }
 
-                    //Duplico fragmento de código para la lista de modelos
-                    //-------------------------------------------------------
+                        if (!texturas.empty()) {
+                            ImGui::Text("Textura a borrar:");
 
-                    std::vector<const char *> nombreModelos;
-                    estoy_pidiendo_textura = false;
+                            if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                             nombreTexturas.data(),
+                                             (int) texturas.size())) {
+                                //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                                _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                                             }
 
-                    _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, estoy_pidiendo_textura,
-                                               &nombreModelos);
+                            if (ImGui::Button("Borrar textura")) {
+                                _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
+                                                       _nombreTexturaSeleccionada.c_str());
 
-                    //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
-                    bool nombreSigueExistiendo = false;
+                            }
 
-                    for (int i = 0; i < nombreModelos.size(); i++) {
-                        if (nombreModelos[i] == _nombreModeloSeleccionado) {
-                            nombreSigueExistiendo = true;
+                        } else {
+                            ImGui::Text("   No existe ninguna textura   ");
                         }
+
+                        ImGui::EndTabItem();
                     }
 
-                    if (!nombreSigueExistiendo && !nombreModelos.empty()) {
-                        //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
-                        _indiceModeloSeleccionado = 0;
-                        _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
-                    }
 
-                    if (!nombreModelos.empty()) {
-                        ImGui::Text("Modelo seleccionado:               ");
+                    //---------------------------------------------
+                    //Pestaña para asignar la textura a un modelo
+                    //---------------------------------------------
+                    if (ImGui::BeginTabItem("Asignar")) {
+                        _accion_actual = TipoAccionTextura::Asignar_textura;
 
-                        //La ejecución entra aquí solo cuando se ha cambiado el tipo de movimiento
-                        if (ImGui::Combo("##Modelo seleccionado", &_indiceModeloSeleccionado, nombreModelos.data(),
-                                         (int) nombreModelos.size())) {
-                            //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
+
+                        //Duplico fragmento de código para el combo de texturas
+                        //-------------------------------------------------------
+
+                        //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                        //se hagan en tiempo real en la ventana)
+                        std::vector<Textura *> texturas;
+                        std::vector<const char *> nombreTexturas;
+                        bool estoy_pidiendo_textura = true;
+                        TipoAccionTextura pedirDatos = TipoAccionTextura::Pedir_datos;
+
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, &pedirDatos, &estoy_pidiendo_textura,
+                                                   &texturas);
+
+                        for (Textura *textura: texturas) {
+                            nombreTexturas.push_back(textura->nombre.c_str());
+                        }
+
+                        if (!texturas.empty()) {
+                            ImGui::Text("Textura seleccionada:               ");
+
+                            if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                             nombreTexturas.data(),
+                                             (int) texturas.size())) {
+                                //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                                _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                                             }
+                        } else {
+                            ImGui::Text("   No existe ninguna textura   ");
+                        }
+
+                        //Duplico fragmento de código para la lista de modelos
+                        //-------------------------------------------------------
+
+                        std::vector<const char *> nombreModelos;
+                        estoy_pidiendo_textura = false;
+
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, true, &pedirDatos, &estoy_pidiendo_textura,
+                                                   &nombreModelos);
+
+                        //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
+                        bool nombreSigueExistiendo = false;
+
+                        for (int i = 0; i < nombreModelos.size(); i++) {
+                            if (nombreModelos[i] == _nombreModeloSeleccionado) {
+                                nombreSigueExistiendo = true;
+                            }
+                        }
+
+                        if (!nombreSigueExistiendo && !nombreModelos.empty()) {
+                            //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                            _indiceModeloSeleccionado = 0;
                             _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
                         }
-                    } else {
-                        ImGui::Text("   No existe ningún modelo   ");
-                    }
 
-                    if (ImGui::Button("Asignar textura") && !nombreTexturas.empty() && !nombreModelos.empty()) {
-                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
-                                                   _nombreTexturaSeleccionada.c_str(),
-                                                   _nombreModeloSeleccionado.c_str());
-                    }
+                        if (!nombreModelos.empty()) {
+                            ImGui::Text("Modelo seleccionado:               ");
 
-                    ImGui::EndTabItem();
+                            //La ejecución entra aquí solo cuando se ha cambiado el tipo de movimiento
+                            if (ImGui::Combo("##Modelo seleccionado", &_indiceModeloSeleccionado, nombreModelos.data(),
+                                             (int) nombreModelos.size())) {
+                                //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
+                                _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                                             }
+                        } else {
+                            ImGui::Text("   No existe ningún modelo   ");
+                        }
+
+                        if (ImGui::Button("Asignar textura") && !nombreTexturas.empty() && !nombreModelos.empty()) {
+                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_Texturas, false, &_accion_actual,
+                                                       _nombreTexturaSeleccionada.c_str(),
+                                                       _nombreModeloSeleccionado.c_str());
+                        }
+
+                        ImGui::EndTabItem();
+                    }
+                    ImGui::EndTabBar();
                 }
-                ImGui::EndTabBar();
+            }
+            ImGui::End();
+
+            _file_browser.Display();
+
+            if (_file_browser.HasSelected()) {
+                _rutaTextura = _file_browser.GetSelected().string();
+                _file_browser.ClearSelected();
             }
         }
-        ImGui::End();
+    }
 
-        _file_browser.Display();
 
-        if (_file_browser.HasSelected()) {
-            _rutaTextura = _file_browser.GetSelected().string();
-            _file_browser.ClearSelected();
+
+    /** -----------------------------
+     *  VENTANA DE GESTIÓN DE TEXTURAS DE NORMAL MAPPING
+     *  -----------------------------
+     */
+
+    /**
+     * Constructor de ventana
+     */
+    VentanaGestionTexturasNM::VentanaGestionTexturasNM(float x, float y, bool minimizada) {
+        this->pos_x = x;
+        this->pos_y = y;
+        this->minimizada = minimizada;
+
+        std::string carpetaNM = "mapas_normales";
+
+        //Buscador de modelos
+        _file_browser = ImGui::FileBrowser();
+        _file_browser.SetPwd(std::filesystem::current_path() / carpetaNM);
+        _file_browser.SetTitle("Buscador de texturas .png");
+        _file_browser.SetTypeFilters({".png"});
+    }
+
+    /**
+     * Dibujar la ventana
+     */
+    void VentanaGestionTexturasNM::dibujar() {
+        //Posicion a dibujar y ventana minimizada
+        ImGui::SetNextWindowPos(ImVec2(pos_x, pos_y), ImGuiCond_Once);
+        ImGui::SetNextWindowCollapsed(minimizada, ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(350, 0));   //Para que sea legible la ventana
+
+        TipoAccionTextura pedirModoVisualizacion = TipoAccionTextura::Comprobar_modo_visualizacion_renderer;
+        bool mostrarVentana = true;
+        _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, true, &pedirModoVisualizacion, &mostrarVentana);
+
+        if (mostrarVentana) {
+            if (ImGui::Begin("Gestion de mapas de normales", nullptr)) {
+                if (ImGui::BeginTabBar("Mis_Pestanas")) {
+
+                    //--------------------
+                    // Pestaña para añadir
+                    //--------------------
+                    if (ImGui::BeginTabItem("Añadir")) {
+                        _accion_actual = TipoAccionTextura::Anadir_textura;
+                        ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+                        ImGui::Text("Directorio de mapa de normales:");
+
+                        if (ImGui::Button("Buscar mapa de normales")) {
+                            _file_browser.Open();
+                        }
+
+                        if (!_rutaTextura.empty()) {
+                            ImGui::Text("Nombre de fichero:");
+                            _nombre_textura_anadir = _rutaTextura.substr(_rutaTextura.find_last_of("\\/") + 1);
+                            ImGui::TextDisabled(_nombre_textura_anadir.c_str());
+                            _botonCargaPresionado = ImGui::Button("Cargar");
+                        }
+
+                        if (_rutaTextura.empty()) {
+                            ImGui::BeginDisabled();
+                            ImGui::Button("Cargar");
+                            ImGui::EndDisabled();
+                        }
+
+                        if (_botonCargaPresionado) {
+                            std::cout << "Mapa de normales a cargar: " << _rutaTextura << std::endl;
+                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, false, &_accion_actual, _nombre_textura_anadir.c_str(), _rutaTextura.c_str());
+                            _rutaTextura.clear();
+                            _nombre_textura_anadir.clear();
+                            _botonCargaPresionado = false;
+                        }
+
+                        ImGui::EndTabItem();
+                    }
+
+                    //--------------------
+                    // Pestaña para borrar
+                    //--------------------
+                    if (ImGui::BeginTabItem("Borrar")) {
+                        _accion_actual = TipoAccionTextura::Borrar_textura;
+                        ImGui::SetWindowFontScale(_escalaTexto); // Escalamos el texto si fuera necesario
+
+                        //Duplico fragmento de código para el combo de texturas
+                        //-------------------------------------------------------
+
+                        //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                        //se hagan en tiempo real en la ventana)
+                        std::vector<Textura *> texturas;
+                        std::vector<const char *> nombreTexturas;
+                        bool estoy_pidiendo_textura = true;
+                        TipoAccionTextura pedirDatos = TipoAccionTextura::Pedir_datos;
+
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, true, &pedirDatos, &estoy_pidiendo_textura,
+                                                   &texturas);
+
+                        //Buscamos si existe el nombre que se tenía
+                        bool nombreSigueExistiendo = false;
+
+                        for (Textura *textura: texturas) {
+                            if (textura->nombre == _nombreTexturaSeleccionada) {
+                                nombreSigueExistiendo = true;
+                            }
+
+                            //De paso (en este bucle) relleno los nombres que tendrá el combo
+                            nombreTexturas.push_back(textura->nombre.c_str());
+                        }
+
+                        if (!nombreSigueExistiendo && !texturas.empty()) {
+                            //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                            _indiceTexturaSeleccionada = 0;
+                            _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                        }
+
+                        if (!texturas.empty()) {
+                            ImGui::Text("Mapa de normales a borrar:");
+
+                            if (ImGui::Combo("##Mapa de normales seleccionado", &_indiceTexturaSeleccionada,
+                                             nombreTexturas.data(),
+                                             (int) texturas.size())) {
+                                //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                                _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                                             }
+
+                            if (ImGui::Button("Borrar mapa de normales")) {
+                                _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, false, &_accion_actual,
+                                                       _nombreTexturaSeleccionada.c_str());
+
+                            }
+
+                        } else {
+                            ImGui::Text("   No existe ningún mapa de normales   ");
+                        }
+
+                        ImGui::EndTabItem();
+                    }
+
+
+                    //---------------------------------------------
+                    //Pestaña para asignar la textura a un modelo
+                    //---------------------------------------------
+                    if (ImGui::BeginTabItem("Asignar")) {
+                        _accion_actual = TipoAccionTextura::Asignar_textura;
+
+
+                        //Duplico fragmento de código para el combo de texturas
+                        //-------------------------------------------------------
+
+                        //Recuperamos las texturas que tenga el Renderer (por puntero para que las actualizaciones
+                        //se hagan en tiempo real en la ventana)
+                        std::vector<Textura *> texturas;
+                        std::vector<const char *> nombreTexturas;
+                        bool estoy_pidiendo_textura = true;
+                        TipoAccionTextura pedirDatos = TipoAccionTextura::Pedir_datos;
+
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, true, &pedirDatos, &estoy_pidiendo_textura,
+                                                   &texturas);
+
+                        for (Textura *textura: texturas) {
+                            nombreTexturas.push_back(textura->nombre.c_str());
+                        }
+
+                        if (!texturas.empty()) {
+                            ImGui::Text("Mapa de normales seleccionado:            ");
+
+                            if (ImGui::Combo("##Textura seleccionada", &_indiceTexturaSeleccionada,
+                                             nombreTexturas.data(),
+                                             (int) texturas.size())) {
+                                //Al hacer click en una de las opciones, su índice hace referencia al nombre de textura seleccionada
+                                _nombreTexturaSeleccionada = texturas[_indiceTexturaSeleccionada]->nombre;
+                                             }
+                        } else {
+                            ImGui::Text("   No existe ningún mapa de normales   ");
+                        }
+
+                        //Duplico fragmento de código para la lista de modelos
+                        //-------------------------------------------------------
+
+                        std::vector<const char *> nombreModelos;
+                        estoy_pidiendo_textura = false;
+
+                        _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, true, &pedirDatos, &estoy_pidiendo_textura,
+                                                   &nombreModelos);
+
+                        //Se mira si sigue existiendo nombre del modelo (podría ser borrado desde otra ventana)
+                        bool nombreSigueExistiendo = false;
+
+                        for (int i = 0; i < nombreModelos.size(); i++) {
+                            if (nombreModelos[i] == _nombreModeloSeleccionado) {
+                                nombreSigueExistiendo = true;
+                            }
+                        }
+
+                        if (!nombreSigueExistiendo && !nombreModelos.empty()) {
+                            //Si se tiene referencia a un objeto anterior que ya no existe, apuntamos al primero que haya (si queda alguno)
+                            _indiceModeloSeleccionado = 0;
+                            _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                        }
+
+                        if (!nombreModelos.empty()) {
+                            ImGui::Text("Modelo seleccionado:               ");
+
+                            //La ejecución entra aquí solo cuando se ha cambiado el tipo de movimiento
+                            if (ImGui::Combo("##Modelo seleccionado", &_indiceModeloSeleccionado, nombreModelos.data(),
+                                             (int) nombreModelos.size())) {
+                                //Al hacer click en una de las opciones, su índice hace referencia al nombre de modelo seleccionado
+                                _nombreModeloSeleccionado = nombreModelos[_indiceModeloSeleccionado];
+                                             }
+                        } else {
+                            ImGui::Text("   No existe ningún modelo   ");
+                        }
+
+                        if (ImGui::Button("Asignar textura") && !nombreTexturas.empty() && !nombreModelos.empty()) {
+                            _renderer_listener->wakeUp(TipoVentana::V_Gestion_NM, false, &_accion_actual,
+                                                       _nombreTexturaSeleccionada.c_str(),
+                                                       _nombreModeloSeleccionado.c_str());
+                        }
+
+                        ImGui::EndTabItem();
+                    }
+                    ImGui::EndTabBar();
+                }
+            }
+            ImGui::End();
+
+            _file_browser.Display();
+
+            if (_file_browser.HasSelected()) {
+                _rutaTextura = _file_browser.GetSelected().string();
+                _file_browser.ClearSelected();
+            }
         }
     }
 }

@@ -15,6 +15,8 @@
 namespace PAG {
 
     enum TipoAccionTextura {
+        Comprobar_modo_visualizacion_renderer,
+        Pedir_datos,
         Anadir_textura,
         Borrar_textura,
         Asignar_textura

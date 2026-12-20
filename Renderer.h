@@ -49,6 +49,7 @@ namespace PAG {
 
         //Texturas
         std::vector<Textura*> _texturas;
+        std::vector<Textura*> _mapasNormales;
 
         //Aspecto de ventana
         int anchoVentana = 1280;
@@ -112,6 +113,11 @@ namespace PAG {
         void desasignarTexturaModelos(const std::string &nombreTextura) const;
         void borrar_textura_por_nombre(const std::string &nombreTextura);
         Textura* obtener_textura_por_nombre(const std::string &nombreTextura) const;
+
+        bool comprobar_mapaNormales_mismo_nombre(const std::string &nombreMapaNormales);
+        void desasignarMapaNormalesModelos(const std::string &nombreMapaNormales) const;
+        void borrar_mapaNormales_por_nombre(const std::string &nombreMapaNormales);
+        Textura* obtener_mapaNormales_por_nombre(const std::string &nombreMapaNormales) const;
     };
 } // PAG
 
