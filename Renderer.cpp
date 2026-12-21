@@ -12,6 +12,12 @@ namespace PAG {
 
         //Inicizalización de variables
         _camara = new Camara((float) anchoVentana, (float) altoVentana);
+
+        //Inicialización de variables relativas a las sombras...
+        _fboSombras = 0;
+        glGenFramebuffers ( 1, &_fboSombras );
+        _anchoMS = 1024; // Tamaño de mapas de sombras
+        _altoMS = 1024;
     }
 
     Renderer::~Renderer() {
@@ -1435,5 +1441,95 @@ namespace PAG {
             }
         }
         return true;
+    }
+
+
+
+    /**
+     * Asociar al FBO la textura de una luz
+     */
+
+    void Renderer::conectarTextura_FBO(Luz* luz) {
+
+        auto idTextura = luz->_idTexturaMapaSombras;
+
+        if (idTextura == nullptr) {
+            throw std::runtime_error("No se tiene un id de textura para conectar al FBO");
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, _fboSombras);
+        glFramebufferTexture2D ( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, *idTextura, 0);
+        glReadBuffer (GL_NONE); // NO necesitamos información de color; sólo la
+        glDrawBuffer (GL_NONE); // profundidad
+        GLenum estado = glCheckFramebufferStatus (GL_FRAMEBUFFER);
+        if ( estado != GL_FRAMEBUFFER_COMPLETE)
+        {
+            throw std::runtime_error("El FBO no está listo para generar el mapa de sombras.");
+        }
+    }
+
+    /**
+     * Hacer un renderizado del mapa de sombras a partir del shader pag10crearMapaSombra
+     * @param luz
+     */
+    void Renderer::renderizarMapaSombrasLuz(Luz* luz) {
+
+        std::string RUTA_SHADER = "pag10crearMapaSombra";
+
+        if (luz->_idTexturaMapaSombras == nullptr) {
+            return;
+        }
+
+        //Cargamos el shader program
+        try {
+            _shaderMapaSombras = ShaderProgram();
+            _shaderMapaSombras.creaShaderProgram(RUTA_SHADER);
+        } catch (std::exception &e) {
+            std::cout << "\n--------------------\n" << "ERROR::SHADER:: " << e.what() <<
+                    "\n--------------------\n" << std::endl;
+            return;
+        }
+
+        glActiveTexture (GL_TEXTURE0); // Activamos unidad de textura
+        glBindTexture (GL_TEXTURE_2D, *luz->_idTexturaMapaSombras); // Asociamos la textura del FBO
+        // Sólo borramos profundidad. Ignoramos color
+        glClear (GL_DEPTH_BUFFER_BIT);
+        // IMPORTANTE: el viewport tiene que tener las dimensiones del mapa de
+        // sombras, Y LUEGO HAY QUE DEVOLVERLO A SU TAMAÑO CUANDO SE VAYA A
+        // RENDERIZAR LA ESCENA NORMALMENTE
+        glViewport(0, 0, _anchoMS, _altoMS);
+        // ¡OJO! Cambiamos la función del Z-buffer
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        // Para evitar el “shadow acne”, eliminamos caras delanteras
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_FRONT);
+
+        for (Modelo *modelo: _modelos) {
+            {
+                glm::mat4 matrizMVP = *luz->mVP * modelo->getMatrizModelado();
+
+                // Aplicar matrizMVP como uniform para el shader program de cálculo de mapas de sombra
+                std::string nombreUniformMatrizModVisProy = "matrizModVisProy";
+                GLint matrizModVisProy_asignar = glGetUniformLocation(_shaderMapaSombras.id_sp(), nombreUniformMatrizModVisProy.c_str());
+                if (matrizModVisProy_asignar != -1) {
+                    glUniformMatrix4fv(matrizModVisProy_asignar, 1, GL_FALSE, &matrizMVP[0][0]);
+                }
+
+                modelo->Dibujar();
+            }
+            // IMPORTANTE: Vuelve a activar el frame buffer del sistema de ventanas
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            // IMPORTANTE 2: para renderizar la escena normalmente, hay que volver a
+            // cambiar la función del Z-buffer, poniéndola en GL_LEQUAL
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_LEQUAL);
+            // IMPORTANTE 3: hay que volver a activar el dibujado de las caras
+            // delanteras. Esto se puede hacer con...
+            glDisable ( GL_CULL_FACE );
+            // IMPORTANTE 4: también hay que cambiar las dimensiones del viewport, para
+            // para que se ajusten al tamaño real de la ventana
+            glViewport(0, 0, anchoVentana, altoVentana);
+        }
     }
 } // PAG

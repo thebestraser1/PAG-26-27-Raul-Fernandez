@@ -34,6 +34,17 @@ namespace PAG {
             }
             _aplicadores.clear();
         }
+
+        if (_idTexturaMapaSombras != nullptr) {
+            glDeleteTextures(1, _idTexturaMapaSombras);
+            delete _idTexturaMapaSombras;
+            _idTexturaMapaSombras = nullptr;
+        }
+
+        if (mVP != nullptr) {
+            delete mVP;
+            mVP = nullptr;
+        }
     }
 
 
@@ -179,25 +190,87 @@ namespace PAG {
 
 
     /**
-     * Métodos auxiliares para asignar cámaras virtuales (para sombras) a los shaders
+     * Métodos auxiliares para gestionar las sombras de las luces indicadas
      */
 
-    glm::mat4 PAG::LuzDireccional_Aplicador::getMatCamaraDireccional (glm::vec3 dir) {
-        glm::mat4 mV = glm::lookAt ( glm::vec3(5.0) * (-dir), glm::vec3 (0, 0, 0), glm::vec3(0,1,0));
-        glm::mat4 mP = glm::ortho ( -3.0, 3.0, -3.0, 3.0, 0.1, 10.0 );
 
-        return mP * mV;
+    /**
+     * Función para crear mapa de sombras de una luz en concreto
+     */
+    static void crearTexturaMapaSombrasLuz(GLuint *idTextura, GLsizei _anchoMS, GLsizei _altoMS) {
+
+        //Si ya hay una textura, se borra y se crea una nueva
+        if (idTextura) {
+            glDeleteTextures(1, idTextura);
+        }
+
+        glGenTextures ( 1, idTextura );
+
+        GLfloat borde[] = { 1.0, 1.0, 1.0, 1.0 };
+
+        glBindTexture(GL_TEXTURE_2D, *idTextura);
+        glTexImage2D ( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32, _anchoMS, _altoMS, 0
+         , GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, nullptr );
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+        glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borde);
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE );
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LESS);
     }
 
-    glm::mat4 PAG::Foco_de_Luz_Aplicador::getMatCamaraFoco (glm::vec3 pos, glm::vec3 dir, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS) {
+
+    /**
+     * Asignar parámetros (mVP, idTextura) de mapa de sombras de una luz direccional
+     * @param luz
+     * @param dir
+     * @param anchoMS
+     * @param altoMS
+     */
+    void LuzDireccional_Aplicador::crearMapaSombrasDireccional (Luz* luz, glm::vec3 dir, GLsizei anchoMS, GLsizei altoMS) {
+
+        //Importante que la dirección esté normalizada para definir las cosas
+        glm::vec3 d = glm::normalize(dir);
+
+        glm::vec3 up = std::abs(d.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+
+        glm::mat4 mV = glm::lookAt ( -5.0f * d, glm::vec3(0.0f), up );
+        glm::mat4 mP = glm::ortho ( -3.0f, 3.0f, -3.0f, 3.0f, 0.1f, 10.0f );
+
+        //Reservamos memoria solo la primera vez
+        if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);
+        if (!luz->_idTexturaMapaSombras) luz->_idTexturaMapaSombras = new GLuint(0);
+
+        *luz->mVP = mP * mV;
+        crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+    }
+
+
+    /**
+     * Asignar parámetros (mVP, idTextura) de mapa de sombras de un foco de luz
+     * @param luz
+     * @param dir
+     * @param anchoMS
+     * @param altoMS
+     */
+    void Foco_de_Luz_Aplicador::crearMapaSombrasFoco (Luz* luz, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS) {
+        glm::vec3 pos = luz->_propiedades.p;
+
+        //Importante que la dirección esté normalizada para definir las cosas
+        glm::vec3 d = glm::normalize(luz->_propiedades.d);
 
         //Gestiono el caso en que sea vertical el foco usando la Z
-        glm::vec3 up = std::abs(dir.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+        glm::vec3 up = std::abs(d.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
 
-        glm::mat4 mV = glm::lookAt ( pos, pos + dir, glm::vec3(0, 1, 0) );
+        glm::mat4 mV = glm::lookAt ( pos, pos + d, up );
         glm::mat4 mP = glm::perspective ( fovY, static_cast<float>(anchoMS) / static_cast<float>(altoMS), 0.1f, 10.0f );
 
-        return mP * mV;
+        if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);
+        if (!luz->_idTexturaMapaSombras) luz->_idTexturaMapaSombras = new GLuint(0);
+
+        *luz->mVP = mP * mV;
+        crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
     }
 
 } // PAG

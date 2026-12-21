@@ -15,6 +15,7 @@
 
 
 namespace PAG {
+    class Luz;
 
     //Acciones sobre las luces
     enum TipoAccionLuz {
@@ -72,7 +73,7 @@ namespace PAG {
     public:
         std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
 
-        static glm::mat4 getMatCamaraDireccional (glm::vec3 dir);
+        void crearMapaSombrasDireccional (PAG::Luz* luz, glm::vec3 dir, GLsizei anchoMS, GLsizei altoMS);
     };
 
 
@@ -81,7 +82,7 @@ namespace PAG {
     public:
         std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
 
-        static glm::mat4 getMatCamaraFoco (glm::vec3 pos, glm::vec3 dir, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS);
+        void crearMapaSombrasFoco (Luz* luz, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS);
     };
 
 
@@ -97,6 +98,10 @@ namespace PAG {
         TipoLuz _tipoLuz;
         PropiedadesLuz _propiedades;
         bool _encendida;
+
+        //Sombras
+        GLuint *_idTexturaMapaSombras = nullptr;    //Solo tendrán esto asignado los focos y las direccionales
+        glm::mat4* mVP = nullptr;
 
     public:
         Luz(const std::string &nombre, PropiedadesLuz p_iniciales, TipoLuz t_luz);

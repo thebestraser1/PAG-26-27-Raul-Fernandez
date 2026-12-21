@@ -7,6 +7,7 @@
 //Para aleatorios
 #include <random>
 
+#include "ShaderProgram.h"
 #include "Camara.h"
 #include "Modelo.h"
 #include "Listener.h"
@@ -57,6 +58,12 @@ namespace PAG {
 
         //Camara
         Camara* _camara;
+
+        //Sombras
+        ShaderProgram _shaderMapaSombras;
+        GLuint _fboSombras;
+        GLsizei _anchoMS;
+        GLsizei _altoMS;
 
         //Ventanas que escuchan a lo que cambie en el Renderer
         std::vector<Listener*> _listeners;
@@ -118,6 +125,9 @@ namespace PAG {
         void desasignarMapaNormalesModelos(const std::string &nombreMapaNormales) const;
         void borrar_mapaNormales_por_nombre(const std::string &nombreMapaNormales);
         Textura* obtener_mapaNormales_por_nombre(const std::string &nombreMapaNormales) const;
+
+        void renderizarMapaSombrasLuz(Luz *luz);
+        void conectarTextura_FBO(Luz *luz);
     };
 } // PAG
 
