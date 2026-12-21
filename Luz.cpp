@@ -177,4 +177,27 @@ namespace PAG {
         return nombreSubrutina;
     }
 
+
+    /**
+     * Métodos auxiliares para asignar cámaras virtuales (para sombras) a los shaders
+     */
+
+    glm::mat4 PAG::LuzDireccional_Aplicador::getMatCamaraDireccional (glm::vec3 dir) {
+        glm::mat4 mV = glm::lookAt ( glm::vec3(5.0) * (-dir), glm::vec3 (0, 0, 0), glm::vec3(0,1,0));
+        glm::mat4 mP = glm::ortho ( -3.0, 3.0, -3.0, 3.0, 0.1, 10.0 );
+
+        return mP * mV;
+    }
+
+    glm::mat4 PAG::Foco_de_Luz_Aplicador::getMatCamaraFoco (glm::vec3 pos, glm::vec3 dir, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS) {
+
+        //Gestiono el caso en que sea vertical el foco usando la Z
+        glm::vec3 up = std::abs(dir.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+
+        glm::mat4 mV = glm::lookAt ( pos, pos + dir, glm::vec3(0, 1, 0) );
+        glm::mat4 mP = glm::perspective ( fovY, static_cast<float>(anchoMS) / static_cast<float>(altoMS), 0.1f, 10.0f );
+
+        return mP * mV;
+    }
+
 } // PAG

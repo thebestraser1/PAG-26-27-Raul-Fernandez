@@ -10,6 +10,9 @@
 #include "ShaderProgram.h"
 #include <glm/trigonometric.hpp>
 #include <glm/glm.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/ext/matrix_clip_space.hpp>
+
 
 namespace PAG {
 
@@ -68,6 +71,8 @@ namespace PAG {
     class LuzDireccional_Aplicador : public AplicadorLuz {
     public:
         std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
+
+        static glm::mat4 getMatCamaraDireccional (glm::vec3 dir);
     };
 
 
@@ -75,6 +80,8 @@ namespace PAG {
     class Foco_de_Luz_Aplicador : public AplicadorLuz {
     public:
         std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
+
+        static glm::mat4 getMatCamaraFoco (glm::vec3 pos, glm::vec3 dir, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS);
     };
 
 
