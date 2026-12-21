@@ -64,6 +64,7 @@ namespace PAG {
         GLuint _fboSombras;
         GLsizei _anchoMS;
         GLsizei _altoMS;
+        bool _esNecesarioRecalcularShaderMaps = true;
 
         //Ventanas que escuchan a lo que cambie en el Renderer
         std::vector<Listener*> _listeners;
@@ -127,7 +128,8 @@ namespace PAG {
         Textura* obtener_mapaNormales_por_nombre(const std::string &nombreMapaNormales) const;
 
         void renderizarMapaSombrasLuz(Luz *luz);
-        void conectarTextura_FBO(Luz *luz);
+        void conectarTextura_FBO(Luz *luz) const;
+        void devolverFrameBuffer() const;
     };
 } // PAG
 

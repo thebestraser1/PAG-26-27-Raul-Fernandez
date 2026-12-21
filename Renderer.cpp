@@ -121,6 +121,26 @@ namespace PAG {
      * Función OpenGL para refrescar la ventana (encapsula la parte de OpenGL)
      */
     void Renderer::refrescar() {
+
+        if (_esNecesarioRecalcularShaderMaps) {
+
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);   // Por si está el modo alambre (se haría mal)
+
+            for (Luz* luz : _luces) {
+                luz->crearMapaSombras(_anchoMS, _altoMS);
+                if (luz->_idTexturaMapaSombras) {   // solo direccionales y focos
+                    try {
+                        conectarTextura_FBO(luz);
+                        renderizarMapaSombrasLuz(luz);
+                    } catch (std::exception &e) {
+                        std::cout << "EXCEPCIÓN en sombras de '" << luz->_nombre << "': " << e.what() << std::endl;
+                    }
+                    devolverFrameBuffer();
+                }
+            }
+            _esNecesarioRecalcularShaderMaps = false;
+        }
+
         glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //Limpia el buffer actual
 
@@ -1449,7 +1469,7 @@ namespace PAG {
      * Asociar al FBO la textura de una luz
      */
 
-    void Renderer::conectarTextura_FBO(Luz* luz) {
+    void Renderer::conectarTextura_FBO(Luz* luz) const {
 
         auto idTextura = luz->_idTexturaMapaSombras;
 
@@ -1467,6 +1487,8 @@ namespace PAG {
             throw std::runtime_error("El FBO no está listo para generar el mapa de sombras.");
         }
     }
+
+
 
     /**
      * Hacer un renderizado del mapa de sombras a partir del shader pag10crearMapaSombra
@@ -1489,6 +1511,8 @@ namespace PAG {
                     "\n--------------------\n" << std::endl;
             return;
         }
+
+        glUseProgram(_shaderMapaSombras.id_sp());
 
         glActiveTexture (GL_TEXTURE0); // Activamos unidad de textura
         glBindTexture (GL_TEXTURE_2D, *luz->_idTexturaMapaSombras); // Asociamos la textura del FBO
@@ -1518,18 +1542,24 @@ namespace PAG {
 
                 modelo->Dibujar();
             }
-            // IMPORTANTE: Vuelve a activar el frame buffer del sistema de ventanas
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            // IMPORTANTE 2: para renderizar la escena normalmente, hay que volver a
-            // cambiar la función del Z-buffer, poniéndola en GL_LEQUAL
-            glEnable(GL_DEPTH_TEST);
-            glDepthFunc(GL_LEQUAL);
-            // IMPORTANTE 3: hay que volver a activar el dibujado de las caras
-            // delanteras. Esto se puede hacer con...
-            glDisable ( GL_CULL_FACE );
-            // IMPORTANTE 4: también hay que cambiar las dimensiones del viewport, para
-            // para que se ajusten al tamaño real de la ventana
-            glViewport(0, 0, anchoVentana, altoVentana);
         }
+    }
+
+    /**
+     * Devolver el framebuffer original
+     */
+    void Renderer::devolverFrameBuffer() const {
+        // IMPORTANTE: Vuelve a activar el frame buffer del sistema de ventanas
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        // IMPORTANTE 2: para renderizar la escena normalmente, hay que volver a
+        // cambiar la función del Z-buffer, poniéndola en GL_LEQUAL
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        // IMPORTANTE 3: hay que volver a activar el dibujado de las caras
+        // delanteras. Esto se puede hacer con...
+        glDisable ( GL_CULL_FACE );
+        // IMPORTANTE 4: también hay que cambiar las dimensiones del viewport, para
+        // para que se ajusten al tamaño real de la ventana
+        glViewport(0, 0, anchoVentana, altoVentana);
     }
 } // PAG

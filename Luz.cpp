@@ -193,6 +193,10 @@ namespace PAG {
      * Métodos auxiliares para gestionar las sombras de las luces indicadas
      */
 
+    void Luz::crearMapaSombras(GLsizei anchoMS, GLsizei altoMS) {
+        _aplicadores[static_cast<int>(_tipoLuz)]->crearMapaSombras(this, anchoMS, altoMS);
+    }
+
 
     /**
      * Función para crear mapa de sombras de una luz en concreto
@@ -224,14 +228,13 @@ namespace PAG {
     /**
      * Asignar parámetros (mVP, idTextura) de mapa de sombras de una luz direccional
      * @param luz
-     * @param dir
      * @param anchoMS
      * @param altoMS
      */
-    void LuzDireccional_Aplicador::crearMapaSombrasDireccional (Luz* luz, glm::vec3 dir, GLsizei anchoMS, GLsizei altoMS) {
+    void LuzDireccional_Aplicador::crearMapaSombras (Luz* luz, GLsizei anchoMS, GLsizei altoMS) {
 
         //Importante que la dirección esté normalizada para definir las cosas
-        glm::vec3 d = glm::normalize(dir);
+        glm::vec3 d = glm::normalize(luz->_propiedades.d);
 
         glm::vec3 up = std::abs(d.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
 
@@ -250,11 +253,10 @@ namespace PAG {
     /**
      * Asignar parámetros (mVP, idTextura) de mapa de sombras de un foco de luz
      * @param luz
-     * @param dir
      * @param anchoMS
      * @param altoMS
      */
-    void Foco_de_Luz_Aplicador::crearMapaSombrasFoco (Luz* luz, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS) {
+    void Foco_de_Luz_Aplicador::crearMapaSombras (Luz* luz, GLsizei anchoMS, GLsizei altoMS) {
         glm::vec3 pos = luz->_propiedades.p;
 
         //Importante que la dirección esté normalizada para definir las cosas
@@ -264,6 +266,7 @@ namespace PAG {
         glm::vec3 up = std::abs(d.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
 
         glm::mat4 mV = glm::lookAt ( pos, pos + d, up );
+        GLfloat fovY = glm::radians(2.0f * luz->_propiedades.gamma);
         glm::mat4 mP = glm::perspective ( fovY, static_cast<float>(anchoMS) / static_cast<float>(altoMS), 0.1f, 10.0f );
 
         if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);

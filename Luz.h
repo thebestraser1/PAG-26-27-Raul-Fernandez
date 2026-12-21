@@ -51,6 +51,9 @@ namespace PAG {
         AplicadorLuz () = default;
         virtual ~AplicadorLuz() = default;
         virtual std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) = 0;
+
+        //Solo lo van a sustituir las luces direccionales y el foco de luz (el resto no hacen nada cuando vienen aquí)
+        virtual void crearMapaSombras(Luz* luz, GLsizei anchoMS, GLsizei altoMS) {}
     };
 
 
@@ -73,7 +76,7 @@ namespace PAG {
     public:
         std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
 
-        void crearMapaSombrasDireccional (PAG::Luz* luz, glm::vec3 dir, GLsizei anchoMS, GLsizei altoMS);
+        void crearMapaSombras (Luz* luz, GLsizei anchoMS, GLsizei altoMS) override;
     };
 
 
@@ -82,7 +85,7 @@ namespace PAG {
     public:
         std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) override;
 
-        void crearMapaSombrasFoco (Luz* luz, GLfloat fovY, GLsizei anchoMS, GLsizei altoMS);
+        void crearMapaSombras (Luz* luz, GLsizei anchoMS, GLsizei altoMS) override;
     };
 
 
@@ -109,6 +112,8 @@ namespace PAG {
 
         std::string aplicarLuz(ShaderProgram *sp, glm::mat4 matrizV, bool normalMapping) const;
         void encendida_apagada();
+
+        void crearMapaSombras(GLsizei anchoMS, GLsizei altoMS);
     };
 
 } // PAG
