@@ -20,6 +20,8 @@
 
 - [Práctica 9: Texturas](#práctica-9)
 
+- [Práctica 10 - Parte 1: Normal Mapping](#práctica-10---parte-1-normal-mapping)
+
 ## Práctica 1
 
 ### Callback de cambio de color mediante "scroll" del ratón
@@ -1815,7 +1817,7 @@ colineales, en concreto `v` y `up`, que rompen la definición de parámetros de 
         //Antes de efectuar comprobamos la EXCEPCIÓN de la vertical de la cámara
         //Para ello, voy a ver si el vector v es radicalmente distinto con la trasformación que se plantea
         //(es decir, si se ha pasado al "otro lado")
-        glm::vec3 nuevo_n = glm::normalize(lookAt_nuevo - position);
+        glm::vec3 nuevo_n = glm::normalize(position - lookAt_nuevo);
         glm::vec3 nueva_u = glm::normalize(glm::cross(up, nuevo_n));
         glm::vec3 nueva_v = glm::cross(nuevo_n, nueva_u);
 
@@ -1945,7 +1947,7 @@ de la escena y rotar `position` (respecto al eje que corresponda). Se agrupa tod
         //Aquí hay que gestionar las verticales
         glm::vec3 nueva_position = glm::vec3(m * glm::vec4(position, 1.0));
 
-        glm::vec3 nuevo_n = glm::normalize(lookAt - nueva_position);
+        glm::vec3 nuevo_n = glm::normalize(nueva_position - lookAt);
         glm::vec3 nueva_u = glm::normalize(glm::cross(up, nuevo_n));
         glm::vec3 nueva_v = glm::cross(nuevo_n, nueva_u);
 
@@ -6183,10 +6185,11 @@ classDiagram
         class Modelo{
           Textura* _textura = nullptr;
 
-          void asignarMaterial(Material* textura);
-          Material* obtenerMaterial() const;
-          void asignar_uniforms_material() const;
-          void eliminarMaterial();
+          void asignarTextura(Textura *textura);
+          void asignar_uniforms_textura();
+          bool tieneTextura();
+          Textura *obtenerTextura();
+          void eliminarTextura();
         }
 
         class Luz {
@@ -6236,4 +6239,642 @@ classDiagram
 ```
 
 
+## Práctica 10 - Parte 1: Normal Mapping
 
+Para la técnica del _normal mapping_ se ha optado por dividir la implementación en los siguientes pasos progresivos:
+
+- Carga de tangentes y bitangentes del modelo.
+- Adición de textura de mapa de normales al modelo.
+- Definición de shaders.
+- Gestión de subrutinas en las luces.
+- Cambios en los uniforms asignados.
+- Modificación y adición de ventanas.
+
+### Carga de tangentes y bitangentes del modelo
+
+En primera instancia, necesitamos extraer las tangentes y bitangentes de cada vértice del modelo a fin de poder elaborar
+el sistema de coordenadas ortonormal que da lugar al espacio de la tangente.
+
+De esta forma, luego se puede elaborar la matriz cambio de base que permitirá convertir los datos de iluminación a este
+espacio y operar en el _vertex shader_.
+
+En nuestro caso, los datos se encuentran al cargar el modelo: en la estructura `aiMesh`. Por tanto, en el método
+`procesarMalla()` que se tenía dentro del modelo, basta con añadir (si existen las tangentes) las tangentes y bitangentes
+a los atributos del modelo. Esto puede observarse a continuación:
+
+```c++
+    /**
+     * Función para rellenar vértices, normales e índices a partir de la malla de Assimp
+     * @param mesh
+     */
+    void PAG::Modelo::procesarMalla(aiMesh *mesh)
+    {
+
+        //Procesar los vértices y normales
+        for(unsigned int i = 0; i < mesh->mNumVertices; i++)
+        {
+            //Hay que tener en cuenta la posición inicial del modelo
+            _vertices.emplace_back(mesh->mVertices[i].x + _posicion[0], mesh->mVertices[i].y + _posicion[1], mesh->mVertices[i].z + _posicion[2]);
+
+            //Asignaré para esta práctica como color las normales del modelo
+            _normales.emplace_back(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
+
+            //Se asignan coordenadas de textura (tal y como viene en la documentacion oficial)
+            if(mesh->mTextureCoords[0])
+            {
+                glm::vec2 vec;
+                vec.x = mesh->mTextureCoords[0][i].x;
+                vec.y = mesh->mTextureCoords[0][i].y;
+                _coordenadasT.emplace_back(vec);
+            }
+            else
+                _coordenadasT.emplace_back(0.0f, 0.0f);
+
+            // LO NUEVO
+            // --------
+            if ( mesh->mTangents ) // Si hay tangentes, también habrá bitangentes
+            { glm::vec3 t;
+                t.x = mesh->mTangents[i].x;
+                t.y = mesh->mTangents[i].y;
+                t.z = mesh->mTangents[i].z;
+                _tangentes.push_back ( t );
+
+                glm::vec3 bt;
+                bt.x = mesh->mBitangents[i].x;
+                bt.y = mesh->mBitangents[i].y;
+                bt.z = mesh->mBitangents[i].z;
+                _bitangentes.push_back ( bt );
+            }
+            // --------
+
+        }
+
+        //Procesamos los índices
+        for(unsigned int i = 0; i < mesh->mNumFaces; i++)
+        {
+            for(unsigned int j = 0; j < mesh->mFaces[i].mNumIndices; j++)
+            {
+                _indices.push_back(mesh->mFaces[i].mIndices[j]);
+            }
+        }
+
+        creaVAO();
+    }
+```
+
+Posteriormente, debe introducirse como nuevos atributos en el VAO del modelo estas tangentes y bitangentes (en sus VBOs
+correspondientes). Es importante reseñar que estas estructuras no deben crearse si el modelo no cuenta con tangentes.
+Por tanto, la implementación queda así:
+
+```c++
+    void PAG::Modelo::creaVAO() {
+
+        //Generación y activación del VAO
+        glGenVertexArrays(1, &idVAO);
+        glBindVertexArray(idVAO);
+
+        //Adición de datos de posición, colores y textura...;
+
+        //Datos de tangentes (location = 3)
+        if (!_tangentes.empty()) {
+            glGenBuffers ( 1, &idVBO_tangentes );
+            glBindBuffer ( GL_ARRAY_BUFFER, idVBO_tangentes );
+            glEnableVertexAttribArray ( 3 ); //Colocamos las tangentes como atributo 3
+            glVertexAttribPointer ( 3, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
+            glBufferData ( GL_ARRAY_BUFFER, _tangentes.size () * sizeof ( glm::vec3 ), _tangentes.data (), GL_STATIC_DRAW );
+        }
+
+        //Datos de bitangentes (location = 4)
+        if (!_bitangentes.empty()) {
+            glGenBuffers ( 1, &idVBO_bitangentes );
+            glBindBuffer ( GL_ARRAY_BUFFER, idVBO_bitangentes );
+            glEnableVertexAttribArray ( 4 ); //Colocamos las tangentes como atributo 4
+            glVertexAttribPointer ( 4, 3, GL_FLOAT, GL_FALSE, sizeof ( glm::vec3 ), nullptr );
+            glBufferData ( GL_ARRAY_BUFFER, _bitangentes.size () * sizeof ( glm::vec3 ), _bitangentes.data (), GL_STATIC_DRAW );
+        }
+
+        //Procesamiento de índices (IBOs)
+        glGenBuffers(1, &idIBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, _indices.size() * sizeof(unsigned int), _indices.data(), GL_STATIC_DRAW);
+    }
+```
+
+Una vez sabemos que los datos van a estar en las `location 3` y `location 4` respectivamente, es hora de crear los shaders
+para luego realizar la implementación ``alrededor de ellos``.
+
+### Adición de textura de mapa de normales al modelo
+
+Ahora es necesario que, al igual que pasaba con las texturas, se añadan en el modelo todos aquellos métodos que permitan
+añadir mapas de normales al modelo, saber si tiene ya una, obtenerla o eliminarla.
+
+Estos métodos no tienen mucha complicación, aunque sí es interesante saber que se trata de un objeto `Textura*` al igual
+que la textura de color (ya que las propiedades son idénticas). Así, se tienen los siguientes métodos:
+
+```c++
+        void asignarTexturaNormalMapping(Textura *normalMapping);
+        bool tieneTexturaNormalMapping();
+        Textura *obtenerTexturaNormalMapping();
+        void eliminarTexturaNormalMapping();
+```
+
+### Definición de shaders
+
+Para definir los shaders de esta primera parte, se han usado los ficheros `pag10nm-vs.glsl` y `pag10nm-fs.glsl`. 
+Veámoslos por partes:
+
+**Vertex shader**
+
+Como bien se ha definido en teoría, o bien se pasan las normales del mapa de normales al espacio de visión (cosa que
+debería hacerse en el fragment shader ya que allí es donde se encuentra el muestreador de texturas) o bien se pasan
+todos los datos necesarios para la iluminación al **espacio de la tangente** por cada vértice. 
+
+La segunda alternativa es mucho más barata (solo cambiamos de espacio por cada vértice y no por cada fragmento) y, 
+mediante el rasterizador, se podrá calcular la iluminación de cada fragmento.
+
+Así, en este vertex shader, además de lo que se tenía en shaders anteriores, ha de hacerse la conversión **del espacio
+de visión** al **espacio de la tangente** de los siguientes datos:
+
+- La **posición** del vértice (que tiene, como el resto, coordenadas respecto de la cámara).
+- La **posición** de la luz a renderizar (tanto para luz puntual como para foco de luz).
+- La **dirección** de la luz a renderizar (tanto para luz direccional como para foco de luz).
+
+Por tanto, a partir de las normales del modelo (normalizadas), las tangentes y bitangentes (también normalizadas), se
+compondrá la matriz de cambio de base (para pasar del espacio de visión al espacio de la tangente). Será por esta
+matriz por la que deberá multiplicarse cada dato anteriormente mencionado. De esta forma, el shader queda así:
+
+```glsl
+#version 410
+
+/* Entradas */
+layout (location = 0) in vec3 vPosicion;
+layout (location = 1) in vec3 vNormal;
+layout (location = 2) in vec2 cTextura;
+layout (location = 3) in vec3 tangente;     /*Adición de tangentes*/
+layout (location = 4) in vec3 bitangente;   /*Adición de bitangentes*/
+
+
+/* Uniforms */
+/* Matriz de modelado trasformación y visión */
+uniform mat4 matrizMVP;
+uniform mat4 mModelView;
+uniform mat4 matrizMVit;
+uniform vec3 luzPosVertex;                        /*Posicion de la luz en el espacio de vision*/
+uniform vec3 luzDirVertex;                        /*Direccion de la luz en el espacio de vision*/
+
+/* Salidas */
+
+out salidaVS
+{
+ vec3 posicionV;
+ vec3 posicionTg;                           /*Posición del vértice en el espacio de la tangente*/
+ vec3 direccionTg;                          /*Direccion de la luz expresada en espacio de la tangente*/
+ vec3 normalV;
+ vec2 cTexturaV;
+ vec3 posLuzTg;                             /*Posición de la luz en el espacio de la tangente*/
+} salida;
+
+void main ()
+{
+    /*Shaders anteriores*/
+    salida.normalV = vec3 ( matrizMVit * vec4 ( vNormal, 0 ) );
+    salida.posicionV = vec3(mModelView * vec4(vPosicion, 1.0));
+    salida.cTexturaV = cTextura;
+    gl_Position = matrizMVP * vec4 ( vPosicion, 1 );
+
+
+    /*Normal Mapping*/
+    vec3 normalMV = normalize ( salida.normalV );
+    vec3 tangenteMV = normalize ( vec3 ( mModelView * vec4 ( tangente, 0 )));
+    vec3 bitangenteMV = normalize ( vec3 ( mModelView * vec4 ( bitangente, 0 )));  /*No calculo la bitangente, la da el modelo*/
+    mat3 TBN = transpose ( mat3 ( tangenteMV, bitangenteMV, normalMV ));
+    salida.posicionTg = TBN * vec3 (salida.posicionV);
+    salida.direccionTg = TBN * luzDirVertex;
+    salida.posLuzTg = TBN * luzPosVertex;
+}
+```
+
+**Fragment shader**
+
+Para el shader fragment, he optado por añadir más funciones a la subrutina de iluminación que ya se tenía en el shader
+anterior (pag09). De esta forma, serán las luces las que elegirán si aplicar su subrutina como hasta ahora (por ejemplo
+`luzPuntual`) o usar la que aplica la técnica del normal mapping (por ejemplo `luzPuntualNM`).
+
+En las últimas, se utilizan los datos que extrae un nuevo muestreador de textura y los datos convertidos al espacio de
+visión vistos anteriormente.
+
+```glsl
+#version 410
+const float M_PI = 3.14159265358979;
+
+/* Entradas */
+in salidaVS
+{
+ vec3 posicionV;
+ vec3 posicionTg;                           /*Posición del vértice en el espacio de la tangente*/
+ vec3 direccionTg;                          /*Direccion de la luz expresada en espacio de la tangente*/
+ vec3 normalV;
+ vec2 cTexturaV;
+ vec3 posLuzTg;                             /*Posición de la luz en el espacio de la tangente*/
+} entrada;
+
+/* Uniforms de material... */
+
+/* Uniforms de luces... */
+
+/*Uniforms de textura*/
+uniform sampler2D muestreadorTextura;
+uniform sampler2D muestreadorNormal;        /*Nuevo muestreador para los mapas de normales*/
+
+
+/* Salidas */
+out vec4 colorFragmento;
+
+/* SUBRUTINA PARA DEVOLVER COLOR DIFUSO O DE TEXTURA... */
+/* ¿La componente difusa ha de ser del material o de la textura? ...*/
+
+
+/* SUBRUTINA DE ILUMINACIÓN AHORA CON NORMAL MAPPING (O NO)*/
+subroutine vec3 fCalcularColor(vec3 colorDePartida);
+subroutine uniform fCalcularColor colorMallaOLuz;
+
+/* Subrutina para asignar color de malla o sin luz (negro por defecto)*/
+subroutine ( fCalcularColor )
+vec3 colorFijo (vec3 colorDePartida)
+{
+    return vec3 (0, 0, 0);
+}
+
+
+/* Subrutina para asignar color ambiental al modelo*/
+subroutine ( fCalcularColor )
+vec3 luzAmbiental(vec3 colorDePartida) {
+    ...
+}
+
+
+/* Subrutina para una luz puntual*/
+subroutine ( fCalcularColor )
+vec3 luzPuntual(vec3 colorDePartida) {
+    ...
+}
+
+/* Subrutina para una luz direccional*/
+subroutine ( fCalcularColor )
+vec3 luzDireccional(vec3 colorDePartida) {
+    ...
+}
+
+/* Subrutina para un foco de luz*/
+subroutine ( fCalcularColor )
+vec3 focoLuz(vec3 colorDePartida) {
+    ...
+}
+
+
+/* A PARTIR DE AQUÍ PONDRÉ LOS MISMOS MÉTODOS PERO USANDO VERDADERAMENTE EL NORMAL MAPPING
+   --> Ambiental no hago nada.
+   --> Puntual, direcional y foco de luz sí redefino
+*/
+
+
+/* Subrutina para una luz puntual con NORMAL MAPPING*/
+subroutine ( fCalcularColor )
+vec3 luzPuntualNM(vec3 colorDePartida) {
+    vec4 normalBM = 2 * ( texture ( muestreadorNormal, entrada.cTexturaV ) - 0.5 );     /*Conversión de color a normal*/
+    vec3 n = normalize( normalBM.rgb );
+
+    vec3 l = normalize( entrada.posLuzTg - entrada.posicionTg );
+    vec3 v = normalize( -entrada.posicionTg );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse = (Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return diffuse + specular;
+}
+
+
+/* Subrutina para una luz direccional con NORMAL MAPPING*/
+subroutine ( fCalcularColor )
+vec3 luzDireccionalNM(vec3 colorDePartida) {
+    vec4 normalBM = 2 * ( texture ( muestreadorNormal, entrada.cTexturaV ) - 0.5 );     /*Conversión de color a normal*/
+    vec3 n = normalize( normalBM.rgb );
+
+    vec3 l = normalize ( -entrada.direccionTg );                /*Hay que normalizar porque interpola el ráster*/
+    vec3 v = normalize( -entrada.posicionTg );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return diffuse + specular;
+}
+
+/* Subrutina para un foco de luz con NORMAL MAPPING*/
+subroutine ( fCalcularColor )
+vec3 focoLuzNM(vec3 colorDePartida) {
+
+    vec3 l = normalize( entrada.posLuzTg-entrada.posicionTg );
+    vec3 d = normalize( entrada.direccionTg );                  /*Hay que normalizar porque interpola el ráster*/
+    float cosGamma = cos(spotAngle * M_PI / 180.0);
+    float spotFactor = 1.0;
+
+    if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
+    vec4 normalBM = 2 * ( texture ( muestreadorNormal, entrada.cTexturaV ) - 0.5 );     /*Conversión de color a normal*/
+    vec3 n = normalize( normalBM.rgb );
+    vec3 v = normalize( -entrada.posicionTg );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return spotFactor * (diffuse + specular);
+}
+
+
+
+void main ()
+{
+    vec3 colorElegido = uniformEleccionColor();
+    colorFragmento = vec4(colorMallaOLuz(colorElegido), 1.0);
+}
+```
+
+_NOTA: Los puntos suspensivos en la implementación denotan lo que no ha cambiado respecto al shader de la práctica 9._
+
+Un apunte interesante es la necesidad de **normalizar los datos de entrada del vertex shader**. Como el rasterizador
+interpola los datos que sacábamos del vertex shader, ahora puede ser necesario normalizar (pues, esa interpolación
+no tiene por qué dar vectores de módulo 1).
+
+### Gestión de subrutinas en las luces
+
+En el Renderer (tras aplicar cambios como en prácticas anteriores para que este nuevo shader gestione subrutinas), se
+ha añadido un nuevo modo de visualización: `ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM`.
+
+Así, en caso de que este sea el modo elegido, el modelo tenga textura de color y el modelo tenga mapa de normales, entonces
+se activa una variable `tenerEnCuentaNormalMapping`. Esta, se transfiere ahora al método con el que las luces elegían
+la subrutina que debían escoger: `aplicarLuz()`.
+
+Por ejemplo, en el caso de la luz puntual, ahora su método aplicarLuz() se ve así:
+
+```c++
+    std::string LuzPuntual_Aplicador::aplicarLuz(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV, bool tenerEnCuentaNormalMapping) {
+        std::string nombreSubrutina = "luzPuntual";
+        if (tenerEnCuentaNormalMapping) nombreSubrutina = "luzPuntualNM";
+        asignarPropiedadesAShader(p, sp, matrizV);
+        return nombreSubrutina;
+    }
+```
+
+_NOTA: `tenerEnCuentaNormalMapping` solo se activa en Renderer si el shader elegido es `pag10nm`._
+
+### Cambios en los uniforms asignados
+
+Como es ahora el vertex shader quien debe recibir los elementos para calcular la iluminación (como hemos visto anteriormente),
+se deben asignar estos uniforms. Comencemos con las luces y su método `asignarPropiedadesAShader`.
+
+```c++
+    void asignarPropiedadesAShader(const PropiedadesLuz &p, ShaderProgram &sp, glm::mat4 matrizV) {
+
+        //Posiciones de uniforms anteriores...
+        GLint lightPosVertexShader_asignar = glGetUniformLocation(sp.id_sp(), "luzPosVertex");
+        GLint lightDirVertexShader_asignar = glGetUniformLocation(sp.id_sp(), "luzDirVertex");
+
+        
+        //Gestión de uniforms anteriores...
+        if (lightPosVertexShader_asignar != -1) {
+            //Importante multiplicar por la matriz de visión (se hace aquí porque es un uniform --> una sola vez)
+            glUniform3fv(lightPosVertexShader_asignar, 1, &glm::vec3(matrizV * glm::vec4(p.p, 1.0f))[0]);
+        }
+
+        if (lightDirVertexShader_asignar != -1) {
+            //Se normaliza la dirección de luz (para no hacerlo repetidamente en el shader --> más eficiente)
+            glm::vec3 direccionLuz = glm::normalize(p.d);
+
+            //Importante multiplicar por la matriz de visión (se hace aquí porque es un uniform --> una sola vez)
+            glUniform3fv(lightDirVertexShader_asignar, 1, &glm::vec3(matrizV * glm::vec4(direccionLuz, 0.0f))[0]);
+        }
+
+        if (spotAngle_asignar != -1)
+            glUniform1f(spotAngle_asignar, p.gamma);
+    }
+```
+
+Puede observarse cómo resulta primordialmente importante pasar la posición de la luz **al espacio de visión**. Se hace
+así (al igual que en el fragment shader) para hacerlo una sola vez (no en todas las ejecuciones del shader para una
+misma luz).
+
+También es necesario normalizar la dirección de la luz y multiplicar dicho vector por la matriz de visión.
+
+_NOTA: Como en el fragment shader se siguen teniendo los uniforms lumínicos de la práctica 9 (posición y dirección de la luz), 
+es importante que **el nombre de estos uniforms sea diferente** para distinguir entre vertex y fragment._  
+
+Por otro lado, el modelo ahora no solo debe asignar los datos de textura para el muestreador de textura de color, sino
+también para el muestreador que se ha creado para el mapa de normales.
+
+Se ha optado por refactorizar lo que se tenía y hacer que el Renderer sea quien llama por separado a la asignación
+de uniforms de material, textura y mapa de normales:
+
+```c++
+    void Renderer::controlar_uniforms_modelo(Modelo* modelo_usado) const {
+        
+        ...
+        
+        //---------------------------------------------
+        //              PAG 08, 09 y 10NM
+        //---------------------------------------------
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08" |
+            modelo_usado->getShaderModelo()->nombre_shader() == "pag09" |
+            modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+
+            if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
+                  || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
+
+                // (gestión de material)
+                modelo_usado->asignar_uniforms_material();
+                modelo_usado->asignar_uniforms_textura();
+                modelo_usado->asignar_uniforms_textura_normal_mapping();
+                  }
+            }
+        
+        ...
+    }
+
+```
+
+Veamos cómo está implementado el método `asignar_uniforms_textura_normal_mapping()`:
+
+```c++
+    void Modelo::asignar_uniforms_textura_normal_mapping() {
+        if (tieneTexturaNormalMapping()) {
+            GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreadorNormal" );
+            if (posicion != -1) {
+                glUniform1i ( posicion, 1 ); //Le dice al muestreador que lea la unidad de textura 1
+
+                glActiveTexture ( GL_TEXTURE1 );
+                glBindTexture ( GL_TEXTURE_2D, _normalMapping->_idTextura );  //Pongo como textura 1, el id de la textura
+            }
+        }
+    }
+```
+
+_NOTA: se puede observar que aunque entre aquí el shader 08 o 09 (que no tienen estos uniforms), al dar la posición -1
+no se realiza nada (igual que si el modelo no tiene un mapa de normales asociado)._
+
+
+### Modificación y adición de ventanas.
+
+Para poder visualizar modelos con Normal Mapping, se debe poder seleccionar en la `VentanaVisualizModelos` un nuevo modo
+que sea `Normal Mapping + Textura`. Este modo mostrará el modelo utilizando mapas de normales si se dan las condiciones
+definidas anteriormente: que tenga una textura de color, que el shader que use el modelo sea el `pag10nm`, y que tenga
+un mapa de normales asociado. Esto último se hará con una nueva ventana que se presentará posteriormente.
+
+De esta manera, en la `VentanaVisualizModelos` se ha añadido la capacidad de añadir la nueva opción (que internamente
+es la opción 3):
+
+```c++
+    void VentanaVisualizModelos::dibujar() {
+        
+        //...
+
+        if (ImGui::Begin("Modo de visualización", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            
+            //...
+
+            int modoVisualizacion = 0; // NM = 3, TEXTURA = 2, RELLENOS = 1, ALAMBRE = 0
+
+            _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, true, &modoVisualizacion);
+
+            ImGui::Text("Modo de visualización de los modelos");
+            ImGui::Spacing();
+
+            if (ImGui::RadioButton("Alambre", &modoVisualizacion, 0)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+
+            //Rellenos = 1...
+            
+            //Textura = 2...
+
+            if (ImGui::RadioButton("Textura + Normal Mapping", &modoVisualizacion, 3)) {
+                _renderer_listener->wakeUp(TipoVentana::V_Visualizacion_Modelos, false, &modoVisualizacion);
+            }
+        }
+
+        // Si la ventana no está desplegada, Begin devuelve false
+        ImGui::End();
+    }
+```
+
+_NOTA: me salto el proceso por el que el renderer entrega y cambia el modo seleccionado con el patrón observador ya que
+se ha definido varias veces a lo largo de este documento._
+
+Por otro lado, se ha añadido una nueva ventana (`VentanaGestionTexturasNM`) que permite gestionar los mapas de normales. 
+Para ello, se ha copiado la ventana que ya se tenía para gestionar las texturas (no se ha usado la misma ventana porque 
+hay algunas diferencias).
+
+De esta forma, se han hecho algunos cambios que, de hecho, se han añadido también a la ventana de texturas que se tenía ya 
+implementada. Estos cambios pueden observarse fácilmente en el código. Para no llenar este documento de más implementación
+sobre las ventanas, enumero aquí los que son:
+
+- Ahora la ventana de texturas y mapa de normales se muestra según el modo de visualización elegido.
+  - Para ello, piden al `Renderer` antes saber qué modo de visualización se encuentra activo.
+  - En el `ModoVisualizacion::MODELOS_CON_TEXTURA` se muestra la ventana de gestión de texturas.
+  - En el `ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM` se muestra la ventana de gestión de texturas y de mapas de normales.
+  - En el resto de modos, no se muestra ninguna de las dos.
+- En el caso de la ventana de mapa de normales, se tiene un vector en `Renderer` que se va gestionando mediante el
+patrón observador. También se gestiona con este la asignación del mapa a los modelos.
+- Se han modificado los textos que describen las acciones (para que hagan referencia a los mapas de normales).
+
+
+
+### Diagrama de clases
+
+Respecto al diagrama de clases en esta etapa no se tienen grandes cambios ya que los mapas de normales son un objeto de tipo
+`Textura`. Sin embargo, los cambios más destacables respecto al diagrama anterior se muestran a continuación:
+
+```mermaid
+classDiagram
+  namespace PAG {
+
+    class Renderer {
+      Implementa llamadas de OpenGL
+    }
+
+    class GUI {
+      Usa la biblioteca ImGui
+    }
+
+    class Ventanas {
+      <<abstracta>>
+    }
+
+    class VentanasAnteriores {
+      Ventanas de anteriores diagramas
+    }
+
+    class VentanaVisualizModelos {
+      Permite modo visualización NORMAL MAPPING + TEXTURA
+    }
+
+    class VentanaGestionTexturasNM {
+      Ventana que añade, borra y asigna texturas
+    }
+
+    class Listener {
+      +virtual void wakeUp ( TipoVentana t, bool ventana_pidiendo ... ) = 0;
+    }
+
+    class ShaderProgram{
+      Gestiona la carga de Shaders
+    }
+
+    class Camara{
+      Gestiona la matriz de visión y proyección
+    }
+
+    class Modelo{
+      Textura* _normalMapping = nullptr;
+
+      void asignarTexturaNormalMapping(Textura *normalMapping);
+      void asignar_uniforms_textura_normal_mapping();
+      bool tieneTexturaNormalMapping();
+      Textura *obtenerTexturaNormalMapping();
+      void eliminarTexturaNormalMapping();
+    }
+
+    class Luz {
+      Patrón estrategia
+    }
+
+
+    class Textura{
+      Textura de color del modelo
+    }
+
+    class lodepng{
+      Cargador de textura
+    }
+  }
+
+  class main {
+    Módulo main.cpp que lleva GLFW
+  }
+
+  Ventanas --> "0..1" Listener : almacena
+
+  Ventanas <|-- VentanasAnteriores
+  Ventanas <|-- VentanaVisualizModelos
+  Ventanas <|-- VentanaGestionTexturasNM
+
+  GUI "1" --> "0..*" Ventanas : dibuja
+
+  main --> Renderer : usa getInstancia()
+  main --> GUI : usa getInstancia()
+  Renderer --|> Listener : implementa wakeUp()
+  Modelo --> ShaderProgram
+  Renderer --> Camara
+  Renderer "1" --> "0..*" Modelo
+  Renderer "1" --> "0..*" Luz
+  Renderer "1" --> "0..*" Textura : _texturas
+  Renderer "1" --> "0..*" Textura : _mapasNormales
+  Textura --> lodepng
+```

@@ -323,10 +323,10 @@ namespace PAG {
         if (tieneTexturaNormalMapping()) {
             GLint posicion = glGetUniformLocation ( _shader_modelo.id_sp(), "muestreadorNormal" );
             if (posicion != -1) {
-                glUniform1i ( posicion, 1 ); //Le dice al muestreador que lea la unidad de textura 0
+                glUniform1i ( posicion, 1 ); //Le dice al muestreador que lea la unidad de textura 1
 
                 glActiveTexture ( GL_TEXTURE1 );
-                glBindTexture ( GL_TEXTURE_2D, _normalMapping->_idTextura );  //Pongo como textura 0, el id de la textura
+                glBindTexture ( GL_TEXTURE_2D, _normalMapping->_idTextura );  //Pongo como textura 1, el id de la textura
             }
         }
     }
