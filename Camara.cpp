@@ -218,7 +218,7 @@ namespace PAG {
         //Antes de efectuar comprobamos la EXCEPCIÓN de la vertical de la cámara
         //Para ello, voy a ver si el vector v es radicalmente distinto con la trasformación que se plantea
         //(es decir, si se ha pasado al "otro lado")
-        glm::vec3 nuevo_n = glm::normalize(lookAt_nuevo - position);
+        glm::vec3 nuevo_n = glm::normalize(position - lookAt_nuevo);
         glm::vec3 nueva_u = glm::normalize(glm::cross(up, nuevo_n));
         glm::vec3 nueva_v = glm::cross(nuevo_n, nueva_u);
 
@@ -289,9 +289,9 @@ namespace PAG {
         //Aquí hay que gestionar las verticales
         glm::vec3 nueva_position = glm::vec3(m * glm::vec4(position, 1.0));
 
-        glm::vec3 nuevo_n = glm::normalize(lookAt - nueva_position);
+        glm::vec3 nuevo_n = glm::normalize(nueva_position - lookAt);
 
-        glm::bvec3 son_colineales = glm::epsilonEqual(abs(nuevo_n), up, glm::epsilon<float>());
+        glm::bvec3 son_colineales = glm::epsilonEqual(abs(nuevo_n), glm::vec3(0,1,0), glm::epsilon<float>());
 
         if (glm::all(son_colineales)) {
 
