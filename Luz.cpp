@@ -208,11 +208,6 @@ namespace PAG {
      */
     static void crearTexturaMapaSombrasLuz(GLuint *idTextura, GLsizei _anchoMS, GLsizei _altoMS) {
 
-        //Si ya hay una textura, se borra y se crea una nueva
-        if (idTextura) {
-            glDeleteTextures(1, idTextura);
-        }
-
         glGenTextures ( 1, idTextura );
 
         GLfloat borde[] = { 1.0, 1.0, 1.0, 1.0 };
@@ -248,10 +243,12 @@ namespace PAG {
 
         //Reservamos memoria solo la primera vez
         if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);
-        if (!luz->_idTexturaMapaSombras) luz->_idTexturaMapaSombras = new GLuint(0);
 
         *luz->mVP = mP * mV;
-        crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+        if (!luz->_idTexturaMapaSombras) {        //Solo la primera vez (en este caso no cambio tamaños de mapa)
+            luz->_idTexturaMapaSombras = new GLuint(0);
+            crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+        }
     }
 
 
@@ -275,10 +272,12 @@ namespace PAG {
         glm::mat4 mP = glm::perspective ( fovY, static_cast<float>(anchoMS) / static_cast<float>(altoMS), 0.1f, 10.0f );
 
         if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);
-        if (!luz->_idTexturaMapaSombras) luz->_idTexturaMapaSombras = new GLuint(0);
 
         *luz->mVP = mP * mV;
-        crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+        if (!luz->_idTexturaMapaSombras) {        //Solo la primera vez (en este caso no cambio tamaños de mapa)
+            luz->_idTexturaMapaSombras = new GLuint(0);
+            crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+        }
     }
 
 } // PAG

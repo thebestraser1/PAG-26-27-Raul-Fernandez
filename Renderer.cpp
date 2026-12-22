@@ -138,7 +138,7 @@ namespace PAG {
                     devolverFrameBuffer();
                 }
             }
-            _esNecesarioRecalcularShaderMaps = true;        //TODO
+            _esNecesarioRecalcularShaderMaps = false;
         }
 
         glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
@@ -464,7 +464,7 @@ namespace PAG {
     void Renderer::gestionarUniformsSombras(Modelo* modelo_usado, Luz* luz) {
 
         //Solo se aplica si es el shader 10 y si la luz tiene mVP (para eso ha de ser direccional o foco)
-        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh" && luz->mVP != nullptr) {
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh" && luz->mVP != nullptr && luz->_idTexturaMapaSombras != nullptr) {
 
             glm::mat4 matrizSombras = glm::scale ( glm::vec3 ( .5, .5, .5 ) );
             matrizSombras[3][0] = matrizSombras[3][1] = matrizSombras[3][2] = 0.5;
@@ -473,9 +473,19 @@ namespace PAG {
             std::string nombreMatrizSombras = "matrizSombras";
             GLint matrizSombras_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), nombreMatrizSombras.c_str());
 
+            GLint muestreadorSombras_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "muestreadorSombra");
+
             if (matrizSombras_asignar != -1) {
                 // El uniform existe y se ha podido localizar correctamente
                 glUniformMatrix4fv(matrizSombras_asignar, 1, GL_FALSE, &matrizSombras[0][0]);
+            }
+
+            if (muestreadorSombras_asignar) {
+                // El uniform existe y se ha podido localizar correctamente
+                glUniform1i ( muestreadorSombras_asignar, 2 ); //Le dice al muestreador que lea la unidad de textura 1
+
+                glActiveTexture ( GL_TEXTURE2 );
+                glBindTexture ( GL_TEXTURE_2D, *luz->_idTexturaMapaSombras );  //Pongo como textura 1, el id de la sombra
             }
         }
     }
@@ -887,6 +897,7 @@ namespace PAG {
                                 if (modelo) {
                                     std::cout << "Se ha añadido un nuevo modelo: " << nombreModelo << std::endl;
                                     _modelos.push_back(modelo);
+                                    _esNecesarioRecalcularShaderMaps = true;
                                 }else {
                                     std::cout << "--------------------\n" << "EXCEPCIÓN: " << "No se pudo cargar el modelo" <<
                                         "\n--------------------\n" << std::endl;
@@ -966,11 +977,15 @@ namespace PAG {
 
                     //Se actualizarían los parámetros de la cámara según el tipo
                     if (*tipo_accion == TipoAccionModelo::Borrar_modelo) {
-                        borrar_modelo_por_nombre(*nombreModelo);
+                        if (borrar_modelo_por_nombre(*nombreModelo)){
+                            _esNecesarioRecalcularShaderMaps = true;
+                        }
+
                     }else {
                         //Es una transformación (basta con multiplicar la matriz)
                         glm::mat4* transformacion = va_arg(args, glm::mat4*);
                         obtener_modelo_por_nombre(*nombreModelo)->aplicarTransformacion(*tipo_accion, *transformacion);
+                        _esNecesarioRecalcularShaderMaps = true;
                     }
                     break;
                 }
@@ -1076,6 +1091,7 @@ namespace PAG {
                             if (comprobar_luces_mismo_nombre(nombreLuz)) {
                                 _luces.push_back(new Luz(nombreLuz, *propiedades_luz, *tipo_luz));
                                 std::cout << "Se ha añadido una nueva luz: " << nombreLuz << std::endl;
+                                _esNecesarioRecalcularShaderMaps = true;
                             }else {
                                 std::cout << "--------------------\n" << "EXCEPCIÓN: " <<
                                         "Ya hay una luz con el nombre: " << nombreLuz <<
@@ -1083,12 +1099,20 @@ namespace PAG {
                             }
                             break;
                         }
+
+                        case TipoAccionLuz::Cambio_Sombra: {
+                            _esNecesarioRecalcularShaderMaps = true;
+                            break;
+                        }
+
                         case TipoAccionLuz::Borrar_luz: {
 
                             std::string nombreLuz(va_arg(args, char*));
 
                             std::cout << "Borrando luz: " << nombreLuz<< std::endl;
-                            borrar_luz_por_nombre(nombreLuz);
+                            if (borrar_luz_por_nombre(nombreLuz)) {
+                                _esNecesarioRecalcularShaderMaps = true;
+                            }
 
                             break;
                         }
@@ -1274,7 +1298,7 @@ namespace PAG {
     /**
      * Función para borrar un modelo por nombre
      */
-    void Renderer::borrar_modelo_por_nombre(const std::string& nombreModelo) {
+    bool Renderer::borrar_modelo_por_nombre(const std::string& nombreModelo) {
         for (int i=0; i<_modelos.size(); i++) {
             if (_modelos[i]->_nombreModelo == nombreModelo) {
 
@@ -1283,9 +1307,10 @@ namespace PAG {
                 delete _modelos[i];
                 _modelos[i] = nullptr;
                 _modelos.erase(_modelos.begin() + i);
-                return;
+                return true;
             }
         }
+        return false;
     }
 
 
@@ -1360,7 +1385,7 @@ namespace PAG {
     /**
      * Función para borrar una luz por nombre
      */
-    void Renderer::borrar_luz_por_nombre(const std::string &nombre_luz) {
+    bool Renderer::borrar_luz_por_nombre(const std::string &nombre_luz) {
         for (int i=0; i<_luces.size(); i++) {
             if (_luces[i]->_nombre == nombre_luz) {
                 delete _luces[i];
@@ -1368,9 +1393,10 @@ namespace PAG {
                 _luces.erase(_luces.begin() + i);
 
                 std::cout << "Se ha borrado la luz " << nombre_luz << std::endl;
-                return;
+                return true;
             }
         }
+        return false;
     }
 
 

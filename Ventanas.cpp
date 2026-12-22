@@ -1082,15 +1082,24 @@ namespace PAG {
                             ImGui::ColorEdit3("##Difusa (Id)", &luces[_indiceLuzSeleccionada]->_propiedades.Id[0]);
                             ImGui::Text("Especular (Is)");
                             ImGui::ColorEdit3("##Especular (Is)", &luces[_indiceLuzSeleccionada]->_propiedades.Is[0]);
+
+                            bool cambiaSombra = false;
                             ImGui::Text("Posicion (p)");
-                            ImGui::DragFloat3("##Posicion (p)", &luces[_indiceLuzSeleccionada]->_propiedades.p[0],
-                                              0.05f, 0.0f, 0.0f, "%.2f");
+                            if (ImGui::DragFloat3("##Posicion (p)", &luces[_indiceLuzSeleccionada]->_propiedades.p[0],
+                                              0.05f, 0.0f, 0.0f, "%.2f")) {
+                                cambiaSombra = true;
+                            }
                             ImGui::Text("Direccion (d)");
-                            ImGui::DragFloat3("##Direccion (d)", &luces[_indiceLuzSeleccionada]->_propiedades.d[0],
-                                              0.05f, 0.0f, 0.0f, "%.2f");
+                            if (ImGui::DragFloat3("##Direccion (d)", &luces[_indiceLuzSeleccionada]->_propiedades.d[0],
+                                                  0.05f, 0.0f, 0.0f, "%.2f")) {
+                                cambiaSombra = true;
+                            }
+
                             ImGui::Text("Gamma (foco)");
-                            ImGui::DragFloat("##Gamma (foco)", &luces[_indiceLuzSeleccionada]->_propiedades.gamma,
-                                             0.05f, 0.0f, 0.0f, "%.2f");
+                            if (ImGui::DragFloat("##Gamma (foco)", &luces[_indiceLuzSeleccionada]->_propiedades.gamma,
+                                                 0.05f, 1.0f, 89.0f, "%.2f")) {
+                                cambiaSombra = true;
+                            }
 
                             ImGui::Text("Factor sf");
                             ImGui::DragFloat("##FactorSF", &luces[_indiceLuzSeleccionada]->_propiedades.s,
@@ -1109,6 +1118,12 @@ namespace PAG {
                                 //Se puede hacer la operación inversa a lo anterior (sacar un tipo de luz desde un índice (int))
                                 _tipo_luz_modificada = static_cast<TipoLuz>(tipoActual);
                                 luces[_indiceLuzSeleccionada]->_tipoLuz = _tipo_luz_modificada;
+                                cambiaSombra = true;
+                            }
+
+                            if (cambiaSombra) {
+                                TipoAccionLuz avisarCambioSombra = TipoAccionLuz::Cambio_Sombra;
+                                _renderer_listener->wakeUp(TipoVentana::V_Gestion_Luces, false, &avisarCambioSombra);
                             }
 
                             if (ImGui::Button("Borrar luz")) {

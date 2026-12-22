@@ -26,7 +26,7 @@ uniform float spotAngle;
 uniform float sf;
 
 /*Uniforms de textura*/
-uniform sampler2D muestreador;
+uniform sampler2D muestreadorTextura;
 uniform sampler2DShadow muestreadorSombra;          /* MAPA DE SOMBRAS */
 
 
@@ -51,7 +51,7 @@ vec3 colorMaterial ()
 subroutine ( elegirColor )
 vec3 colorTextura ()
 {
-    return texture ( muestreador, entrada.cTexturaV ).rgb ;
+    return texture ( muestreadorTextura, entrada.cTexturaV ).rgb ;
 }
 
 

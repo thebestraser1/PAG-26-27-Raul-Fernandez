@@ -105,7 +105,7 @@ namespace PAG {
         void controlar_subrutinas_modelo(Modelo *modelo_usado, Luz *subrutinaLuz = nullptr) const;
 
         bool comprobar_modelos_mismo_nombre(const std::string& nombreModelo);
-        void borrar_modelo_por_nombre(const std::string& nombreModelo);
+        bool borrar_modelo_por_nombre(const std::string& nombreModelo);
         Modelo* obtener_modelo_por_nombre(const std::string &nombreModelo) const;
 
         bool comprobar_materiales_mismo_nombre(const std::string &nombreMaterial);
@@ -114,7 +114,7 @@ namespace PAG {
         Material* obtener_material_por_nombre(const std::string &nombreMaterial) const;
 
         bool comprobar_luces_mismo_nombre(const std::string &nombreLuz) const;
-        void borrar_luz_por_nombre(const std::string &nombre_luz);
+        bool borrar_luz_por_nombre(const std::string &nombre_luz);
         Luz* obtener_luz_por_nombre(const std::string &nombreLuz) const;
 
         bool comprobar_texturas_mismo_nombre(const std::string &nombreTextura);

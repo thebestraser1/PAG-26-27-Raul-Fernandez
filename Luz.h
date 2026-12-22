@@ -22,6 +22,7 @@ namespace PAG {
         Anadir_luz,
         Encender_apagar,
         Borrar_luz,
+        Cambio_Sombra
     };
 
     //Propiedades de las luces
