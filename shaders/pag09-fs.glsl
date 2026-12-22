@@ -22,6 +22,7 @@ uniform vec3 Is;
 uniform vec3 lightPosition;
 uniform vec3 lightDirection;
 uniform float spotAngle;
+uniform float sf;
 
 /*Uniforms de textura*/
 uniform sampler2D muestreador;
@@ -111,7 +112,7 @@ vec3 focoLuz(vec3 colorDePartida) {
     vec3 l = normalize( lightPosition-entrada.posicionV );
     vec3 d = lightDirection;
     float cosGamma = cos(spotAngle * M_PI / 180.0);
-    float spotFactor = 1.0;
+    float spotFactor = pow(max( dot(-l,d), 0.0), sf);
 
     if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
     vec3 n = normalize( entrada.normalV );

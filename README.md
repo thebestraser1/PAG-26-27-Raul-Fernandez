@@ -3929,6 +3929,7 @@ es la siguiente:
         glm::vec3 p = glm::vec3(0.0f);
         glm::vec3 d = glm::vec3(0.0f, 0.0f, 0.0f);
         float gamma = 0.0f;     //ESTO VA EN GRADOS
+        float s = 0.0f;
     };
 ```
 
@@ -3991,6 +3992,7 @@ La implementación genérica y única del método `aplciarLuz()` es la siguiente
             propiedades_a_aplicar.p = _propiedades.p;
             propiedades_a_aplicar.d = _propiedades.d;
             propiedades_a_aplicar.gamma = _propiedades.gamma;
+            propiedades_a_aplicar.s = _propiedades.s;
         }else {
             propiedades_a_aplicar = _propiedades;
         }
@@ -4151,7 +4153,7 @@ vec3 focoLuz() {
     vec3 l = normalize( lightPosition-entrada.posicionV );
     vec3 d = lightDirection;
     float cosGamma = cos(spotAngle * M_PI / 180.0);
-    float spotFactor = 1.0;
+    float spotFactor = pow(max( dot(-l,d), 0.0), sf);
 
     if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
     vec3 n = normalize( entrada.normalV );
@@ -4228,6 +4230,7 @@ los uniforms al shader (ya que todas llevan consigo todos los datos). Así, cada
         GLint lightPosition_asignar = glGetUniformLocation(sp.id_sp(), "lightPosition");
         GLint lightDirection_asignar = glGetUniformLocation(sp.id_sp(), "lightDirection");
         GLint spotAngle_asignar = glGetUniformLocation(sp.id_sp(), "spotAngle");
+        GLint spotFactor_pow_asignar = glGetUniformLocation(sp.id_sp(), "sf");        
 
         if (Ia_asignar != -1)
             glUniform3fv(Ia_asignar, 1, &p.Ia[0]);
@@ -4252,6 +4255,9 @@ los uniforms al shader (ya que todas llevan consigo todos los datos). Así, cada
 
         if (spotAngle_asignar != -1)
             glUniform1f(spotAngle_asignar, p.gamma);
+        
+        if (spotFactor_pow_asignar != -1)
+            glUniform1f(spotFactor_pow_asignar, p.s);
     }
 ```
 
@@ -4587,7 +4593,9 @@ De esta forma, la pestaña de creación luce así en el código:
                     ImGui::InputFloat3("##Direccion (d)", &_propiedades_luz_nueva.d[0], "%.2f");
                     ImGui::Text("Gamma (foco)");
                     ImGui::InputFloat("##Gamma (foco)", &_propiedades_luz_nueva.gamma, 0.1f, 1.0f, "%.2f");
-
+                    ImGui::Text("Factor sf");
+                    ImGui::InputFloat("##FactorSF", &_propiedades_luz_nueva.s, 0.1f, 1.0f, "%.2f");
+                    
                     if (ImGui::Button("Añadir") && !_nombre_luz_anadir.empty()) {
 
                         //La dirección (d) se avisa si es 0 en caso de ser una luz direccional o un foco (igualmente se acaba asignando)
@@ -4751,6 +4759,8 @@ De nuevo, esta será la implementación desde el punto de vista de la ventana:
                             ImGui::DragFloat3("##Direccion (d)", &luces[_indiceLuzSeleccionada]->_propiedades.d[0], 0.05f, 0.0f, 0.0f, "%.2f");
                             ImGui::Text("Gamma (foco)");
                             ImGui::DragFloat("##Gamma (foco)", &luces[_indiceLuzSeleccionada]->_propiedades.gamma, 0.05f, 0.0f, 0.0f, "%.2f");
+                            ImGui::Text("Factor sf");
+                            ImGui::DragFloat("##FactorSF", &luces[_indiceLuzSeleccionada]->_propiedades.s, 0.05f, 0.0f, 0.0f, "%.2f");
 
                             //COMBO (lo he puesto abajo porque la interfaz creo que confunde ponerlo arriba
                             ImGui::Text("Tipos de luz: ");

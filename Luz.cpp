@@ -66,6 +66,7 @@ namespace PAG {
             propiedades_a_aplicar.p = _propiedades.p;
             propiedades_a_aplicar.d = _propiedades.d;
             propiedades_a_aplicar.gamma = _propiedades.gamma;
+            propiedades_a_aplicar.s = _propiedades.s;
         }else {
             propiedades_a_aplicar = _propiedades;
         }
@@ -99,6 +100,7 @@ namespace PAG {
         GLint lightPosition_asignar = glGetUniformLocation(sp.id_sp(), "lightPosition");
         GLint lightDirection_asignar = glGetUniformLocation(sp.id_sp(), "lightDirection");
         GLint spotAngle_asignar = glGetUniformLocation(sp.id_sp(), "spotAngle");
+        GLint spotFactor_pow_asignar = glGetUniformLocation(sp.id_sp(), "sf");
         GLint lightPosVertexShader_asignar = glGetUniformLocation(sp.id_sp(), "luzPosVertex");
         GLint lightDirVertexShader_asignar = glGetUniformLocation(sp.id_sp(), "luzDirVertex");
 
@@ -127,6 +129,9 @@ namespace PAG {
             //Importante multiplicar por la matriz de visión (se hace aquí porque es un uniform --> una sola vez)
             glUniform3fv(lightPosVertexShader_asignar, 1, &glm::vec3(matrizV * glm::vec4(p.p, 1.0f))[0]);
         }
+
+        if (spotFactor_pow_asignar != -1)
+            glUniform1f(spotFactor_pow_asignar, p.s);
 
         if (lightDirVertexShader_asignar != -1) {
             //Se normaliza la dirección de luz (para no hacerlo repetidamente en el shader --> más eficiente)

@@ -32,6 +32,7 @@ namespace PAG {
         glm::vec3 p = glm::vec3(0.0f);
         glm::vec3 d = glm::vec3(0.0f, 0.0f, 0.0f);
         float gamma = 0.0f;     //ESTO VA EN GRADOS
+        float s = 0.0f;
     };
 
     //Tipos de luz

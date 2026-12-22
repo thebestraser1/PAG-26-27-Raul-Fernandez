@@ -1001,6 +1001,8 @@ namespace PAG {
                     ImGui::InputFloat3("##Direccion (d)", &_propiedades_luz_nueva.d[0], "%.2f");
                     ImGui::Text("Gamma (foco)");
                     ImGui::InputFloat("##Gamma (foco)", &_propiedades_luz_nueva.gamma, 0.1f, 1.0f, "%.2f");
+                    ImGui::Text("Factor sf");
+                    ImGui::InputFloat("##FactorSF", &_propiedades_luz_nueva.s, 0.1f, 1.0f, "%.2f");
 
                     if (ImGui::Button("Añadir") && !_nombre_luz_anadir.empty()) {
                         //La dirección (d) no puede ser 0 en caso de una luz direccional o un foco
@@ -1009,8 +1011,8 @@ namespace PAG {
                              abs(_propiedades_luz_nueva.d[2]) <= 0.00001) && (_tipo_luz_nueva == TipoLuz::Foco_de_Luz
                                                                               || _tipo_luz_nueva ==
                                                                               TipoLuz::Luz_Direccional)) {
-                            std::cout << "PRECAUCIÓN, la luz " << _nombre_luz_anadir << " es direccional o es un foco"
-                                    "de luz y no tiene dirección"
+                            std::cout << "PRECAUCIÓN, la luz " << _nombre_luz_anadir << " es una luz direccional o foco"
+                                    " de luz y no se le ha asignado dirección!!!"
                                     << std::endl;
                         }
 
@@ -1088,6 +1090,10 @@ namespace PAG {
                                               0.05f, 0.0f, 0.0f, "%.2f");
                             ImGui::Text("Gamma (foco)");
                             ImGui::DragFloat("##Gamma (foco)", &luces[_indiceLuzSeleccionada]->_propiedades.gamma,
+                                             0.05f, 0.0f, 0.0f, "%.2f");
+
+                            ImGui::Text("Factor sf");
+                            ImGui::DragFloat("##FactorSF", &luces[_indiceLuzSeleccionada]->_propiedades.s,
                                              0.05f, 0.0f, 0.0f, "%.2f");
 
                             //COMBO (lo he puesto abajo porque la interfaz creo que confunde ponerlo arriba
