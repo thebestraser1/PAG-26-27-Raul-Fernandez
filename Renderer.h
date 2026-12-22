@@ -130,6 +130,7 @@ namespace PAG {
         void renderizarMapaSombrasLuz(Luz *luz);
         void conectarTextura_FBO(Luz *luz) const;
         void devolverFrameBuffer() const;
+        static void gestionarUniformsSombras(Modelo* modelo_usado, Luz* luz) ;
     };
 } // PAG
 

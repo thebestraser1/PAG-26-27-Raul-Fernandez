@@ -14,8 +14,6 @@ namespace PAG {
         _camara = new Camara((float) anchoVentana, (float) altoVentana);
 
         //Inicialización de variables relativas a las sombras...
-        _fboSombras = 0;
-        glGenFramebuffers ( 1, &_fboSombras );
         _anchoMS = 1024; // Tamaño de mapas de sombras
         _altoMS = 1024;
     }
@@ -109,6 +107,8 @@ namespace PAG {
      * determina qué superficies son visibles y cuáles están ocultas
      */
     void Renderer::inicializarOpenGL() {
+        _fboSombras = 0;
+        glGenFramebuffers ( 1, &_fboSombras );
         glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
         glEnable(GL_BLEND);
         glEnable(GL_DEPTH_TEST);
@@ -138,7 +138,7 @@ namespace PAG {
                     devolverFrameBuffer();
                 }
             }
-            _esNecesarioRecalcularShaderMaps = false;
+            _esNecesarioRecalcularShaderMaps = true;        //TODO
         }
 
         glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
@@ -176,8 +176,11 @@ namespace PAG {
 
                             if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
                                 modelo->getShaderModelo()->nombre_shader() == "pag09" ||
-                                modelo->getShaderModelo()->nombre_shader() == "pag10nm") {
+                                modelo->getShaderModelo()->nombre_shader() == "pag10nm" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag10sh") {
+
                                 controlar_subrutinas_modelo(modelo, luz);
+                                gestionarUniformsSombras(modelo, luz);      //Solo para pag10sh
                                 }
 
                             modelo->Dibujar();
@@ -210,13 +213,14 @@ namespace PAG {
 
 
         //---------------------------------------------
-        //   PAG 05, PAG 07, PAG 08, PAG 09 y PAG 10NM
+        //   PAG 05, PAG 07, PAG 08, PAG 09, PAG 10NM y PAG10SH
         //---------------------------------------------
         } else if (modelo_usado->getShaderModelo()->nombre_shader() == "pag05"
                    || modelo_usado->getShaderModelo()->nombre_shader() == "pag07"
                    || modelo_usado->getShaderModelo()->nombre_shader() == "pag08"
                    || modelo_usado->getShaderModelo()->nombre_shader() == "pag09"
-                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm"
+                   || modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh") {
             //Uniforms del vertex_shader
 
             // En este caso, extraemos las matrices de modelado, visión y proyección
@@ -270,17 +274,20 @@ namespace PAG {
             //---------------------------------------------
             //              PAG 08, 09 y 10NM
             //---------------------------------------------
-            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08" |
-                modelo_usado->getShaderModelo()->nombre_shader() == "pag09" |
-                modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+            if (modelo_usado->getShaderModelo()->nombre_shader() == "pag08" ||
+                modelo_usado->getShaderModelo()->nombre_shader() == "pag09" ||
+                modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm" ||
+                modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh") {
 
                 if (!(_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE
                       || (_luces.empty() && _modoVisualizacion != ModoVisualizacion::MODELOS_ALAMBRE))) {
-
                     // (gestión de material)
                     modelo_usado->asignar_uniforms_material();
                     modelo_usado->asignar_uniforms_textura();
-                    modelo_usado->asignar_uniforms_textura_normal_mapping();
+
+                    if (modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+                        modelo_usado->asignar_uniforms_textura_normal_mapping();
+                    }
                 }
             }
 
@@ -373,10 +380,11 @@ namespace PAG {
 
 
         //---------------------------------------------
-        //             PAG 09 y PAG 10NM
+        //          PAG 09, PAG 10NM y PAG10SH
         //---------------------------------------------
-        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09" |
-            modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm") {
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag09" ||
+            modelo_usado->getShaderModelo()->nombre_shader() == "pag10nm" ||
+            modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh") {
 
             //---------------------------------------------
             //    PAG 09 y 10NM (gestión de subrutina de color fijo y color de textura/material)
@@ -417,7 +425,7 @@ namespace PAG {
             }
 
             //---------------------------------------------
-            //    PAG 09 y 10NM (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
+            //    PAG 09, PAG 10NM y PAG 10SH (gestión de material)    --> Las luces se encargarán de las subrutinas en este caso
             //---------------------------------------------
             else {
                 GLuint id_tipoLuz = glGetSubroutineIndex ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, luz_subrutinaLuz->aplicarLuz(modelo_usado->getShaderModelo(), _camara->getMatV(), tenerEnCuentaNormalMapping).c_str());
@@ -444,6 +452,31 @@ namespace PAG {
 
             indices[subrutinaMaterial_O_Textura]  = idMaterial_O_Textura;
             glUniformSubroutinesuiv ( GL_FRAGMENT_SHADER, tam, indices );
+        }
+    }
+
+
+    /**
+     * Función con toda la información necesaria para formar la matriz de sombras en el shader 10sh
+     * @param modelo_usado
+     * @param luz
+     */
+    void Renderer::gestionarUniformsSombras(Modelo* modelo_usado, Luz* luz) {
+
+        //Solo se aplica si es el shader 10 y si la luz tiene mVP (para eso ha de ser direccional o foco)
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh" && luz->mVP != nullptr) {
+
+            glm::mat4 matrizSombras = glm::scale ( glm::vec3 ( .5, .5, .5 ) );
+            matrizSombras[3][0] = matrizSombras[3][1] = matrizSombras[3][2] = 0.5;
+            matrizSombras = matrizSombras * *luz->mVP * modelo_usado->getMatrizModelado();
+
+            std::string nombreMatrizSombras = "matrizSombras";
+            GLint matrizSombras_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), nombreMatrizSombras.c_str());
+
+            if (matrizSombras_asignar != -1) {
+                // El uniform existe y se ha podido localizar correctamente
+                glUniformMatrix4fv(matrizSombras_asignar, 1, GL_FALSE, &matrizSombras[0][0]);
+            }
         }
     }
 
@@ -748,7 +781,6 @@ namespace PAG {
                             if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA || _modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM) {
                                 *mostrarVentana = true;
                             }else {
-                                std::cout << _modoVisualizacion << std::endl;
                                 *mostrarVentana = false;
                             }
                             break;
