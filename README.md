@@ -22,7 +22,9 @@
 
 - [Práctica 10 - Parte 1: Normal Mapping](#práctica-10---parte-1-normal-mapping)
 
-- [Práctica 10 - Parte 2: Normal Mapping](#práctica-10---parte-2-sombras-proyectadas)
+- [Práctica 10 - Parte 2: Sombras Proyectadas](#práctica-10---parte-2-sombras-proyectadas)
+
+- [Puesta en marcha de una escena](#puesta-en-marcha-de-una-escena)
 
 ## Práctica 1
 
@@ -7584,5 +7586,33 @@ De esta manera, finalmente el método `refrescar()` tiene el siguiente aspecto:
 
 _No realizo un nuevo diagrama de clases ya que nada ha cambiado respecto al que se podía observar en la [Práctica 10 - Parte 1: Normal Mapping](#práctica-10---parte-1-normal-mapping)._
 
+
+## Puesta en marcha de una escena
+
+Para lanzar una escena de manera sencilla, basta con realizar los siguientes pasos en orden:
+
+1. Añadir objeto en ventana `Cargador de Modelo y Shader`.
+   - Puede elegirse algún modelo desde la carpeta _`/modelos`_.
+   - Importante introducir el nombre de algún shader descrito en la carpeta _`/shaders`_.
+   - OJO: el shader `pag10crearMapaSombra` no dará imagen ya que está diseñado para que una luz genere un mapa de sombras
+desde su posición (esto se explica en la [Práctica 10 - Parte 2: Sombras Proyectadas](#práctica-10---parte-2-sombras-proyectadas)).
+   - Para este ejemplo, se supondrá el shader `pag09` que establece luces, materiales y texturas.
+3. El modelo aparecerá en un lugar aleatorio (cercano), por lo que puede ser necesario mover la cámara en la ventana
+`Manejador de cámara`. Se recomienda realizar el movimiento `Dolly` (que con el click derecho del ratón mueve la cámara
+en los ejes X, Z).
+4. Se observará el modelo en negro. Para visualizarlo con color, se ha de crear en `Gestión de materiales` un material.
+   - Con poner una componente difusa (kd) ya es suficiente para que el modelo tenga un color base.
+   - En la pestaña `Asignar` deberá seleccionarse el material recién creado y asignarlo al modelo importado previamente.
+5. El modelo seguirá viéndose negro ya que no tiene ninguna luz. Puede crearse una desde `Gestión de luces`. Será
+esencial situar la luz con parámetros correctos. Por ejemplo, si se trata de una puntual, su posición deberá colocarse
+adecuadamente.
+6. Para añadir texturas (u otros efectos más avanzados fruto de shaders como el de Normal Mapping (`pag10nm`)), se ha 
+de cambiar el **modo de visualización** en la ventana `Modo de visualización`. 
+- Si se selecciona `Textura`, aparece la ventana para gestionar texturas: `Gestion de texturas`.
+- Puede seleccionarse una de la carpeta _`/texturas`_.
+- En la pestaña `Asignar` podrá añadirse la textura al modelo que se importó previamente.
+
+Para shaders más complejos (los de la práctica 10), basta con elegir el correspondiente al Normal Mapping (`pag10nm`) o 
+a las sombras proyectadas (`pag10sh`) a la hora de crear el modelo.
 
 
