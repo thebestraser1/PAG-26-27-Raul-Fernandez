@@ -22,6 +22,8 @@
 
 - [Práctica 10 - Parte 1: Normal Mapping](#práctica-10---parte-1-normal-mapping)
 
+- [Práctica 10 - Parte 2: Normal Mapping](#práctica-10---parte-2-sombras-proyectadas)
+
 ## Práctica 1
 
 ### Callback de cambio de color mediante "scroll" del ratón
@@ -6888,3 +6890,699 @@ classDiagram
   Renderer "1" --> "0..*" Textura : _mapasNormales
   Textura --> lodepng
 ```
+
+
+## Práctica 10 - Parte 2: Sombras Proyectadas
+
+Para mostrar cómo se han desarrollado sombras proyectadas, se ha optado por dividir la implementación en los siguientes 
+pasos progresivos:
+
+- Definición de mapa de sombras en las luces direccionales y focos de luz.
+- Shader para calcular los mapas de sombra.
+- Conexión de mapa de sombra de cada luz con un FBO.
+- Proceso de renderizado con nuevo FBO y restauración al _FrameBuffer_ por defecto.
+- Shader capaz de sombrear a partir de un mapa de sombras.
+
+
+
+### Definición de mapa de sombras en las luces direccionales y focos de luz.
+
+A partir de las luces que tenemos (ambiental, puntual, direccional y foco de luz), con sus respectivas estrategias, solo
+se debe implementar la capacidad de realizar cámaras virtuales y texturas de mapa de sombra a la luz direccional y al foco de luz.
+
+Por diseño, para no tener conflictos en el futuro con el tipo de luz, se han añadido a la clase `Luz` dos punteros que
+serán nulos por defecto: `mVP` y `_idTexturaMapaSombras`. Así, si una luz no cuenta con estos puntero asignados, no es 
+elegible para sombrear.
+
+```c++
+    class Luz {
+    private:
+        std::vector<AplicadorLuz*> _aplicadores;
+
+    public:
+        std::string _nombre;
+        TipoLuz _tipoLuz;
+        PropiedadesLuz _propiedades;
+        bool _encendida;
+
+        //Sombras
+        GLuint *_idTexturaMapaSombras = nullptr;    //Solo tendrán esto asignado los focos y las direccionales
+        glm::mat4* mVP = nullptr;
+    
+        //Métodos...
+```
+
+Como se mostraba en anteriores prácticas, las luces implementan un **patrón estrategia**. Por tanto, se ha optado por
+definir un nuevo método llamado `crearMapaSombras` en los diferentes aplicadores de luz (`AplicadorLuz`). Esto queda
+tal que así:
+
+```c++
+    class AplicadorLuz {
+    public:
+        AplicadorLuz () = default;
+        virtual ~AplicadorLuz() = default;
+        virtual std::string aplicarLuz(const PropiedadesLuz& p,ShaderProgram& sp, glm::mat4 matrizV, bool normalMapping) = 0;
+
+        //Solo lo van a sustituir las luces direccionales y el foco de luz (el resto no hacen nada cuando vienen aquí)
+        virtual void crearMapaSombras(Luz* luz, GLsizei anchoMS, GLsizei altoMS) {}
+    };
+```
+
+Como se puede ver, el método `crearMapaSombras` no tiene una implementación por defecto. Será responsabilidad de la luz
+direccional y del foco de luz sobre-escribir este método.
+
+Antes de pasar a la implementación de este método en la luz direccional y el foco, se ha de ver cómo se conecta este
+método en la clase `Luz`.
+
+```c++
+    void Luz::crearMapaSombras(GLsizei anchoMS, GLsizei altoMS) {
+        _aplicadores[static_cast<int>(_tipoLuz)]->crearMapaSombras(this, anchoMS, altoMS);
+    }
+```
+
+Observamos que se hace lo mismo que hacíamos con el método `aplicarLuz` según el aplicador, para elegir la implementación
+adecuada.
+
+De esta manera, como ya se ha dicho, para la luz puntual y ambiental, simplemente no se hace nada. En la direccional y 
+en el foco de luz, los métodos lucen así para cada aplicador:
+
+```c++
+    void LuzDireccional_Aplicador::crearMapaSombras (Luz* luz, GLsizei anchoMS, GLsizei altoMS) {
+
+        //Importante que la dirección esté normalizada para definir las cosas
+        glm::vec3 d = glm::normalize(luz->_propiedades.d);
+
+        glm::vec3 up = std::abs(d.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+
+        glm::mat4 mV = glm::lookAt ( -5.0f * d, glm::vec3(0.0f), up );
+        glm::mat4 mP = glm::ortho ( -3.0f, 3.0f, -3.0f, 3.0f, 0.1f, 10.0f );
+
+        //Reservamos memoria solo la primera vez
+        if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);
+
+        *luz->mVP = mP * mV;
+        if (!luz->_idTexturaMapaSombras) {        //Solo la primera vez (en este caso no cambio tamaños de mapa)
+            luz->_idTexturaMapaSombras = new GLuint(0);
+            crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+        }
+    }
+
+    void Foco_de_Luz_Aplicador::crearMapaSombras (Luz* luz, GLsizei anchoMS, GLsizei altoMS) {
+        glm::vec3 pos = luz->_propiedades.p;
+
+        //Importante que la dirección esté normalizada para definir las cosas
+        glm::vec3 d = glm::normalize(luz->_propiedades.d);
+
+        //Gestiono el caso en que sea vertical el foco usando la Z
+        glm::vec3 up = std::abs(d.y) > 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+
+        glm::mat4 mV = glm::lookAt ( pos, pos + d, up );
+        GLfloat fovY = glm::radians(2.0f * luz->_propiedades.gamma);
+        glm::mat4 mP = glm::perspective ( fovY, static_cast<float>(anchoMS) / static_cast<float>(altoMS), 0.1f, 10.0f );
+
+        if (!luz->mVP) luz->mVP = new glm::mat4(1.0f);
+
+        *luz->mVP = mP * mV;
+        if (!luz->_idTexturaMapaSombras) {        //Solo la primera vez (en este caso no cambio tamaños de mapa)
+            luz->_idTexturaMapaSombras = new GLuint(0);
+            crearTexturaMapaSombrasLuz(luz->_idTexturaMapaSombras, anchoMS, altoMS);
+        }
+    }
+```
+
+En primera instancia, me parecía conveniente gestionar un caso (que no considero extraño) en el que si la luz direccional
+o el foco de luz están mirando hacia abajo o hacia arriba **se tiene el mismo conflicto que con la cámara**. La solución
+impuesta es la misma: usar el eje Z.
+
+Después, tras calcular la matriz de visión y proyección tal y como se detalla en el guión de prácticas, se asigna el
+puntero de la matriz `mVP` y el de la textura del mapa de sombras `_idTexturaMapaSombras` por primera vez.
+
+La matriz puede cambiar cuando se mueva la luz. Sin embargo, en cuanto a la creación de la textura, solo debe hacerse
+la primera vez. Posteriormente, se reutilizará esta textura.
+
+_NOTA: No se han contemplado cambios en el tamaño del mapa de texturas en plena ejecución, por tanto, es posible reutilizar
+la textura del mapa de sombras sin problema._
+
+El método para crear la textura del mapa de sombras es realmente simple ya que sigue la implementación del guión:
+
+```c++
+    static void crearTexturaMapaSombrasLuz(GLuint *idTextura, GLsizei _anchoMS, GLsizei _altoMS) {
+
+        glGenTextures ( 1, idTextura );
+
+        GLfloat borde[] = { 1.0, 1.0, 1.0, 1.0 };
+
+        glBindTexture(GL_TEXTURE_2D, *idTextura);
+        glTexImage2D ( GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32, _anchoMS, _altoMS, 0
+         , GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, nullptr );
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+        glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borde);
+        glTexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE );
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LESS);
+    }
+```
+
+
+### Shader para calcular los mapas de sombra.
+
+Una vez establecidos estos métodos, se necesitan unos shaders que rellenen la textura recien creada con la "perspectiva"
+que tiene la luz sobre la escena (para crear el mapa de profundidades para las sombras).
+
+Estos shaders toman el nombre de `pag10crearMapaSombra` y **NO DEBEN SER USADOS EN EL RENDERING TRADICIONAL** ya que
+ni tan siquiera se emitiría color (ya que el objetivo es rellenar el buffer de profundidad del FBO que posteriormente
+se creará). La implementación de estos shaders es la siguiente:
+
+**Vertex Shader**
+
+```glsl
+#version 410
+
+layout (location = 0) in vec3 vertice;
+
+uniform mat4 matrizModVisProy;
+
+void main ()
+{
+    gl_Position = matrizModVisProy * vec4 ( vertice, 1 );
+}
+```
+
+**Fragment Shader**
+
+```glsl
+#version 410
+void main ()
+{ }
+```
+
+De esta manera, se verá cómo el nuevo FBO a partir de estos shaders genera el mapa de sombras de cada luz y lo introduce
+en el mapa de sombras de dicha luz.
+
+### Conexión de mapa de sombra de cada luz con un FBO.
+
+En la clase `Renderer` se ha creado un nuevo FBO (independiente del que usa para refrescar) que permitirá generar los
+mapas de sombras e introducirlos en la textura que se le conecte (en este caso, la de cada luz).
+
+Para esto, es necesario que al iniciar OpenGL se añadan la sentencia que permite crear el FBO.
+
+```c++
+    void Renderer::inicializarOpenGL() {
+        _fboSombras = 0;
+        glGenFramebuffers ( 1, &_fboSombras );
+        
+        //Resto de parámetros globales al iniciar OpenGL
+    }
+```
+
+Así, para que cada luz "use" este FBO "para que pinte su textura", se ha implementado el siguiente método en `Renderer`:
+
+```c++
+    void Renderer::conectarTextura_FBO(Luz* luz) const {
+
+        auto idTextura = luz->_idTexturaMapaSombras;
+
+        if (idTextura == nullptr) {
+            throw std::runtime_error("No se tiene un id de textura para conectar al FBO");
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, _fboSombras);
+        glFramebufferTexture2D ( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, *idTextura, 0);
+        glReadBuffer (GL_NONE); // NO necesitamos información de color; sólo la
+        glDrawBuffer (GL_NONE); // profundidad
+        GLenum estado = glCheckFramebufferStatus (GL_FRAMEBUFFER);
+        if ( estado != GL_FRAMEBUFFER_COMPLETE)
+        {
+            throw std::runtime_error("El FBO no está listo para generar el mapa de sombras.");
+        }
+    }
+```
+
+Se puede observar cómo se asocia la textura al FBO indicando que se asocia al `GL_DEPTH_ATTACHMENT` (es decir, al buffer de 
+profundidad). Esto se hace así por el hecho de que el mapa de sombras es un mapa de profundidad. Además, si observamos
+el shader de la sección anterior, no se tiene tan siquiera color.
+
+De esta forma, una vez se ha asociado el FBO a la textura de una luz en específico, es hora de "pintar el mapa de sombras
+en la luz concreta".
+
+### Proceso de renderizado con nuevo FBO y restauración al _FrameBuffer_ por defecto.
+
+Para usar el FBO que genera mapas de sombras, no podemos usar los parámetros globales que tiene OpenGL en el proyecto.
+Deben ser cambiados y luego volver a la configuración que se tenía. Con este propósito se implementa `renderizarMapaSombrasLuz()`.
+
+```c++
+    void Renderer::renderizarMapaSombrasLuz(Luz* luz) {
+
+        std::string RUTA_SHADER = "pag10crearMapaSombra";
+
+        if (luz->_idTexturaMapaSombras == nullptr) {
+            return;
+        }
+
+        //Cargamos el shader program
+        try {
+            _shaderMapaSombras = ShaderProgram();
+            _shaderMapaSombras.creaShaderProgram(RUTA_SHADER);
+        } catch (std::exception &e) {
+            std::cout << "\n--------------------\n" << "ERROR::SHADER:: " << e.what() <<
+                    "\n--------------------\n" << std::endl;
+            return;
+        }
+
+        glUseProgram(_shaderMapaSombras.id_sp());
+
+        glActiveTexture (GL_TEXTURE0); // Activamos unidad de textura
+        glBindTexture (GL_TEXTURE_2D, *luz->_idTexturaMapaSombras); // Asociamos la textura del FBO
+        // Sólo borramos profundidad. Ignoramos color
+        glClear (GL_DEPTH_BUFFER_BIT);
+        // IMPORTANTE: el viewport tiene que tener las dimensiones del mapa de
+        // sombras, Y LUEGO HAY QUE DEVOLVERLO A SU TAMAÑO CUANDO SE VAYA A
+        // RENDERIZAR LA ESCENA NORMALMENTE
+        glViewport(0, 0, _anchoMS, _altoMS);
+        // ¡OJO! Cambiamos la función del Z-buffer
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        // Para evitar el “shadow acne”, eliminamos caras delanteras
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_FRONT);
+
+        for (Modelo *modelo: _modelos) {
+            {
+                glm::mat4 matrizMVP = *luz->mVP * modelo->getMatrizModelado();
+
+                // Aplicar matrizMVP como uniform para el shader program de cálculo de mapas de sombra
+                std::string nombreUniformMatrizModVisProy = "matrizModVisProy";
+                GLint matrizModVisProy_asignar = glGetUniformLocation(_shaderMapaSombras.id_sp(), nombreUniformMatrizModVisProy.c_str());
+                if (matrizModVisProy_asignar != -1) {
+                    glUniformMatrix4fv(matrizModVisProy_asignar, 1, GL_FALSE, &matrizMVP[0][0]);
+                }
+
+                modelo->Dibujar();
+            }
+        }
+    }
+```
+
+Se observa que se usa el shader `pag10crearMapaSombra` (definido hace 2 secciones) para hacer este render. 
+
+Posteriormente se asigna a la unidad de textura 0 la textura de la luz tal y como viene en el guión de prácticas. En lo
+personal creo que esto no tiene sentido ya que no hay ningún muestreador en el shader y además ya está asignada la textura
+al FBO anteriormente. He probado a ponerlo y quitarlo y el efecto es el mismo.
+
+Después viene lo importante. Se limpia el buffer de profundidad (que es el que usa este FBO), se establecen las dimensiones
+de este FBO (iguales a las que tenga la textura), se cambia el test de profundidad y se eliminan las caras delanteras para
+eliminar el "shadow acné".
+
+Posteriormente, se renderiza por cada modelo la luz en concreto con la que estamos trabajando. Es importante componer
+la matriz `MVP` pero con la visión y proyección de la luz (ya que nos interesa su cámara virtual).
+
+Por último, tras terminar de pintar la luz, el `_idTexturaMapaSombras` ya hará referencia al mapa de sombras que genera
+la luz que lo contiene. Este ya codifica las profundidades (entre 0 y 1) de cada píxel más cercano desde la perspectiva
+de la luz (con su cámara virtual).
+
+Por tanto, solo queda deshacer los cambios que se han realizado en las variables globales
+de OpenGL. Esto lo hace el método `devolverFrameBuffer()`:
+
+```c++
+    void Renderer::devolverFrameBuffer() const {
+        // IMPORTANTE: Vuelve a activar el frame buffer del sistema de ventanas
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        // IMPORTANTE 2: para renderizar la escena normalmente, hay que volver a
+        // cambiar la función del Z-buffer, poniéndola en GL_LEQUAL
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        // IMPORTANTE 3: hay que volver a activar el dibujado de las caras
+        // delanteras. Esto se puede hacer con...
+        glDisable ( GL_CULL_FACE );
+        // IMPORTANTE 4: también hay que cambiar las dimensiones del viewport, para
+        // para que se ajusten al tamaño real de la ventana
+        glViewport(0, 0, anchoVentana, altoVentana);
+    }
+```
+
+Este método se ha puesto por separado para que (en el bucle principal), si hay una excepción pueda volverse en cualquier
+momento a los parámetros originales. El bucle principal (representado por el método `refrescar`) luce así:
+
+```c++
+    void Renderer::refrescar() {
+
+        if (_esNecesarioRecalcularShaderMaps) {
+
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);   // Por si está el modo alambre (se haría mal)
+
+            for (Luz* luz : _luces) {
+                luz->crearMapaSombras(_anchoMS, _altoMS);
+                if (luz->_idTexturaMapaSombras) {   // solo direccionales y focos
+                    try {
+                        conectarTextura_FBO(luz);
+                        renderizarMapaSombrasLuz(luz);
+                    } catch (std::exception &e) {
+                        std::cout << "EXCEPCIÓN en sombras de '" << luz->_nombre << "': " << e.what() << std::endl;
+                    }
+                    devolverFrameBuffer();      // <--- Si hay excepción (o al final) siempre volvemos a parámetros originales
+                }
+            }
+            _esNecesarioRecalcularShaderMaps = false;
+        }
+
+        //glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]) ...
+        //Pintado como hasta ahora de modelos y luces...
+    }
+```
+
+La variable `_esNecesarioRecalcularShaderMaps` se ha puesto para activarla cuando se añaden/borran modelos y luces o 
+se transforman. De esta forma, es más fácil de controlarlo.
+
+Por último, ya solo queda definir el shader que utilizarán los modelos para tener en cuenta los mapas de sombras.
+
+### Shader capaz de sombrear a partir de un mapa de sombras.
+
+Para dibujar las sombras a la hora de pintar los píxeles de la escena, se han de establecer los siguientes shaders (parten
+de los de la práctica 9 y su nombre es `pag10sh`):
+
+**Vertex Shader**
+
+```glsl
+#version 410
+
+/* Entradas */
+layout (location = 0) in vec3 vPosicion;
+layout (location = 1) in vec3 vNormal;
+layout (location = 2) in vec2 cTextura;
+
+/* Uniforms */
+/* Matriz de modelado trasformación y visión */
+uniform mat4 matrizMVP;
+uniform mat4 mModelView;
+uniform mat4 matrizMVit;
+uniform mat4 matrizSombras;                 /*Adición de matriz de sombras*/
+
+/* Salidas */
+/* Normal y posición de cada vértice */
+
+out salidaVS
+{
+ vec3 posicionV;
+ vec3 normalV;
+ vec2 cTexturaV;
+ vec4 coordenadasSombra;
+} salida;
+
+void main ()
+{
+    salida.normalV = vec3 ( matrizMVit * vec4 ( vNormal, 0 ) );
+    salida.posicionV = vec3(mModelView * vec4(vPosicion, 1.0));
+    salida.cTexturaV = cTextura;
+    salida.coordenadasSombra = matrizSombras * vec4 ( vPosicion, 1 );
+    gl_Position = matrizMVP * vec4 ( vPosicion, 1 );
+}
+```
+
+En este shader se ha definirá una nueva matriz de sombras que permitirá saber dónde se situa el vértice respecto a la
+textura del mapa de sombras correspondiente. La idea es que, entre (0, 1) para todas las coordenadas, se establezca "donde cae" 
+el vértice en el mapa de sombras, siendo Z la que acabe determinando (según el valor de la coordenada en el mapa de sombras) 
+si el vértice está en sombra o no.
+
+Esta matriz se compone (tal y como se ha visto en teoría así):
+
+```c++
+      glm::mat4 matrizSombras = glm::scale ( glm::vec3 ( .5, .5, .5 ) );
+      matrizSombras[3][0] = matrizSombras[3][1] = matrizSombras[3][2] = 0.5;
+      matrizSombras = matrizSombras * *luz->mVP * modelo_usado->getMatrizModelado();
+```
+
+Así, se puede saber dónde está el vértice respecto a la luz y normalizar entre 0 y 1 sus coordenadas (X, Y, Z).
+
+**Fragment Shader**
+
+```glsl
+#version 410
+const float M_PI = 3.14159265358979;
+
+/* Entradas */
+in salidaVS
+{
+ vec3 posicionV;
+ vec3 normalV;
+ vec2 cTexturaV;
+ vec4 coordenadasSombra;
+} entrada;
+
+/* Uniforms de material */
+uniform vec3 Ka;
+uniform vec3 Kd;
+uniform vec3 Ks;
+uniform float brillo;
+
+/* Uniforms de luces */
+uniform vec3 Ia;
+uniform vec3 Id;
+uniform vec3 Is;
+uniform vec3 lightPosition;
+uniform vec3 lightDirection;
+uniform float spotAngle;
+uniform float sf;
+
+/*Uniforms de textura*/
+uniform sampler2D muestreadorTextura;
+uniform sampler2DShadow muestreadorSombra;          /* MAPA DE SOMBRAS */
+
+
+/* Salidas */
+out vec4 colorFragmento;
+
+/* SUBRUTINA DE TEXTURA */
+/* ¿La componente difusa ha de ser del material o de la textura?*/
+subroutine vec3 elegirColor();
+subroutine uniform elegirColor uniformEleccionColor;
+
+
+/* Aquí se toma la componente difusa del material*/
+subroutine ( elegirColor )
+vec3 colorMaterial ()
+{
+    return Kd;
+}
+
+
+/* Aquí se toma la textura como componente difuso*/
+subroutine ( elegirColor )
+vec3 colorTextura ()
+{
+    return texture ( muestreadorTextura, entrada.cTexturaV ).rgb ;
+}
+
+
+
+/* SUBRUTINA DE ILUMINACIÓN*/
+subroutine vec3 fCalcularColor(vec3 colorDePartida, float enSombra);
+subroutine uniform fCalcularColor colorMallaOLuz;
+
+/* Subrutina para asignar color de malla o sin luz (negro por defecto)*/
+subroutine ( fCalcularColor )
+vec3 colorFijo (vec3 colorDePartida, float enSombra)
+{
+    return vec3 (0, 0, 0);
+}
+
+
+/* Subrutina para asignar color ambiental al modelo*/
+subroutine ( fCalcularColor )
+vec3 luzAmbiental(vec3 colorDePartida, float enSombra) {
+    vec3 ambient = (Ia * Ka);
+    return ambient;
+}
+
+
+/* Subrutina para una luz puntual*/
+subroutine ( fCalcularColor )
+vec3 luzPuntual(vec3 colorDePartida, float enSombra) {
+    vec3 n = normalize( entrada.normalV );
+
+    vec3 l = normalize( lightPosition-entrada.posicionV );
+    vec3 v = normalize( -entrada.posicionV );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular;
+
+    specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return diffuse + specular;
+}
+
+/* Subrutina para una luz direccional*/
+subroutine ( fCalcularColor )
+vec3 luzDireccional(vec3 colorDePartida, float enSombra) {
+    vec3 n = normalize( entrada.normalV );
+
+    vec3 l = -lightDirection;
+    vec3 v = normalize( -entrada.posicionV );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular;
+
+    specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return enSombra * (diffuse + specular);
+}
+
+/* Subrutina para un foco de luz*/
+subroutine ( fCalcularColor )
+vec3 focoLuz(vec3 colorDePartida, float enSombra) {
+    vec3 l = normalize( lightPosition-entrada.posicionV );
+    vec3 d = lightDirection;
+    float cosGamma = cos(spotAngle * M_PI / 180.0);
+    float spotFactor = pow(max( dot(-l,d), 0.0), sf);
+
+    if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
+    vec3 n = normalize( entrada.normalV );
+    vec3 v = normalize( -entrada.posicionV );
+    vec3 r = reflect( -l, n );
+
+    vec3 diffuse =(Id * colorDePartida * max( dot(l,n), 0.0));
+    vec3 specular = (Is * Ks * pow( max( dot(r,v), 0.0), brillo));
+    return enSombra * (spotFactor * (diffuse + specular));
+}
+
+
+
+void main ()
+{
+    float enSombra = textureProj(muestreadorSombra, entrada.coordenadasSombra);
+
+    vec3 colorElegido = uniformEleccionColor();
+    colorFragmento = vec4(colorMallaOLuz(colorElegido, enSombra), 1.0);
+}
+
+```
+
+Este shader es idéntico al de la práctica 9 salvo por la adición de un nuevo parámetro a la subrutina de iluminación (`enSombra`).
+
+Este parámetro vale 0 o 1 según si el fragmento está "detrás" de algo o no. Para lograr esto, se introduce aquí el 
+`muestradorSombra`, que es de tipo `sampler2DShadow` y contiene el mapa de sombras de una luz direccional o foco.
+
+Por tanto, con las coordenadas de sombra interpoladas por el rasterizador a partir del vertex shader, `textureProj` devuelve
+si se encuentra en sombra o no el píxel a pintar. En caso de ser 0, la iluminación difusa y especular que genera la luz será 0.
+
+Para asignar los uniforms, se ha creado un método dedicado en `Renderer`: `gestionarUniformsSombras()`:
+
+```c++
+    void Renderer::gestionarUniformsSombras(Modelo* modelo_usado, Luz* luz) {
+
+        //Solo se aplica si es el shader 10 y si la luz tiene mVP (para eso ha de ser direccional o foco)
+        if (modelo_usado->getShaderModelo()->nombre_shader() == "pag10sh" && luz->mVP != nullptr && luz->_idTexturaMapaSombras != nullptr) {
+
+            glm::mat4 matrizSombras = glm::scale ( glm::vec3 ( .5, .5, .5 ) );
+            matrizSombras[3][0] = matrizSombras[3][1] = matrizSombras[3][2] = 0.5;
+            matrizSombras = matrizSombras * *luz->mVP * modelo_usado->getMatrizModelado();
+
+            std::string nombreMatrizSombras = "matrizSombras";
+            GLint matrizSombras_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), nombreMatrizSombras.c_str());
+
+            GLint muestreadorSombras_asignar = glGetUniformLocation(modelo_usado->getShaderModelo()->id_sp(), "muestreadorSombra");
+
+            if (matrizSombras_asignar != -1) {
+                // El uniform existe y se ha podido localizar correctamente
+                glUniformMatrix4fv(matrizSombras_asignar, 1, GL_FALSE, &matrizSombras[0][0]);
+            }
+
+            if (muestreadorSombras_asignar) {
+                // El uniform existe y se ha podido localizar correctamente
+                glUniform1i ( muestreadorSombras_asignar, 2 ); //Le dice al muestreador que lea la unidad de textura 1
+
+                glActiveTexture ( GL_TEXTURE2 );
+                glBindTexture ( GL_TEXTURE_2D, *luz->_idTexturaMapaSombras );  //Pongo como textura 1, el id de la sombra
+            }
+        }
+    }
+```
+
+De esta manera, finalmente el método `refrescar()` tiene el siguiente aspecto:
+
+```c++
+    void Renderer::refrescar() {
+
+        if (_esNecesarioRecalcularShaderMaps) {
+
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);   // Por si está el modo alambre (se haría mal)
+
+            for (Luz* luz : _luces) {
+                luz->crearMapaSombras(_anchoMS, _altoMS);
+                if (luz->_idTexturaMapaSombras) {   // solo direccionales y focos
+                    try {
+                        conectarTextura_FBO(luz);
+                        renderizarMapaSombrasLuz(luz);
+                    } catch (std::exception &e) {
+                        std::cout << "EXCEPCIÓN en sombras de '" << luz->_nombre << "': " << e.what() << std::endl;
+                    }
+                    devolverFrameBuffer();
+                }
+            }
+            _esNecesarioRecalcularShaderMaps = false;
+        }
+
+        glClearColor(_colorFondo[0], _colorFondo[1], _colorFondo[2], _colorFondo[3]);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //Limpia el buffer actual
+
+        if (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) {
+            glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        }else{
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        }
+
+
+        if (!_modelos.empty()) {
+            for (Modelo *modelo: _modelos) {
+                try {
+                    glUseProgram(modelo->getShaderModelo()->id_sp());
+                    controlar_uniforms_modelo(modelo);
+
+                    const bool sinLuces = (_modoVisualizacion == ModoVisualizacion::MODELOS_ALAMBRE) || _luces.empty();
+
+                    if (sinLuces || modelo->getShaderModelo()->nombre_shader() == "pag07") {
+                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                        controlar_subrutinas_modelo(modelo);
+                        modelo->Dibujar();
+                    }else {
+                        bool primera = true;
+                        for (Luz *luz : _luces) {
+
+                            if (primera) {
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                                primera = false;
+                            }else {
+                                glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                            }
+
+                            if (modelo->getShaderModelo()->nombre_shader() == "pag08" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag09" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag10nm" ||
+                                modelo->getShaderModelo()->nombre_shader() == "pag10sh") {
+
+                                controlar_subrutinas_modelo(modelo, luz);
+                                gestionarUniformsSombras(modelo, luz);      //Solo para pag10sh
+                                }
+
+                            modelo->Dibujar();
+                        }
+                    }
+                }catch (std::exception &e) {
+                    std::cout << "--------------------\n" << "EXCEPCIÓN inesperada al dibujar el modelo '"
+                            << modelo->_nombreModelo << "': " << e.what()
+                            << "\n--------------------\n" << std::endl;
+
+                    //Podría pasar que en mitad de las luces salte la excepción. Hay que dejar esto como estaba
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                }
+
+            }
+        }
+    }
+```
+
+_No realizo un nuevo diagrama de clases ya que nada ha cambiado respecto al que se podía observar en la [Práctica 10 - Parte 1: Normal Mapping](#práctica-10---parte-1-normal-mapping)._
+
+
+
