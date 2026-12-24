@@ -5202,25 +5202,33 @@ uniform sampler2D muestreador;
 /* Salidas */
 out vec4 colorFragmento;
 
-/* SUBRUTINA DE TEXTURA */
-/* ¿La componente difusa ha de ser del material o de la textura?*/
+/* SUBRUTINA DE COLOR ELEGIDO PARA EL FRAGMENTO */
+/* ¿El color ha de ser del material o de la textura?*/
 subroutine vec3 elegirColor();
 subroutine uniform elegirColor uniformEleccionColor;
 
 
 /* Aquí se toma la componente difusa del material*/
 subroutine ( elegirColor )
-vec3 colorMaterial ()
+vec3 colorDifusoMaterial ()
 {
     return Kd;
 }
 
 
-/* Aquí se toma la textura como componente difuso*/
+/* Aquí se toma la componente difusa del material*/
+subroutine ( elegirColor )
+vec3 colorAmbientalMaterial ()
+{
+    return Ka;
+}
+
+
+/* Aquí se toma la textura como color*/
 subroutine ( elegirColor )
 vec3 colorTextura ()
 {
-    return texture ( muestreador, entrada.cTexturaV ).rgb ;
+    return texture ( muestreadorTextura, entrada.cTexturaV ).rgb ;
 }
 
 
@@ -5240,7 +5248,7 @@ vec3 colorFijo (vec3 colorDePartida)
 /* Subrutina para asignar color ambiental al modelo*/
 subroutine ( fCalcularColor )
 vec3 luzAmbiental(vec3 colorDePartida) {
-    vec3 ambient = (Ia * Ka);
+    vec3 ambient = (Ia * colorDePartida);
     return ambient;
 }
 
@@ -5611,9 +5619,11 @@ Para asignar las subrutinas en esta nueva práctica se ha hecho así:
             }
             
                         
-            //En cualquier caso, hay que elegir entre color de material o de textura
+            //En cualquier caso, hay que elegir entre color difuso o ambiental de material o de textura
             if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()) {
                 nombreSubrutinaMaterial_Textura = "colorTextura";
+            }else if (luz_subrutinaLuz != nullptr && luz_subrutinaLuz->_tipoLuz == TipoLuz::Luz_Ambiental && !modelo_usado->tieneTextura()) {
+                nombreSubrutinaMaterial_Textura = "colorAmbientalMaterial";
             }
 
             GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
@@ -7393,7 +7403,7 @@ vec3 colorFijo (vec3 colorDePartida, float enSombra)
 /* Subrutina para asignar color ambiental al modelo*/
 subroutine ( fCalcularColor )
 vec3 luzAmbiental(vec3 colorDePartida, float enSombra) {
-    vec3 ambient = (Ia * Ka);
+    vec3 ambient = (Ia * colorDePartida);
     return ambient;
 }
 

@@ -390,7 +390,7 @@ namespace PAG {
             //    PAG 09 y 10NM (gestión de subrutina de color fijo y color de textura/material)
             //---------------------------------------------
 
-            std::string nombreSubrutinaMaterial_Textura = "colorMaterial";
+            std::string nombreSubrutinaMaterial_Textura = "colorDifusoMaterial";
             std::string nombreSubrutinaLuz = "colorFijo";
             bool tenerEnCuentaNormalMapping = false;
 
@@ -437,10 +437,13 @@ namespace PAG {
             }
 
 
-            //En cualquier caso, hay que elegir entre color de material o de textura
+            //En cualquier caso, hay que elegir entre color difuso o ambiental de material o de textura
             if (_modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA && modelo_usado->tieneTextura()
                 || _modoVisualizacion == ModoVisualizacion::MODELOS_CON_TEXTURA_Y_NM && modelo_usado->tieneTextura()) {
                 nombreSubrutinaMaterial_Textura = "colorTextura";
+
+            }else if (luz_subrutinaLuz != nullptr && luz_subrutinaLuz->_tipoLuz == TipoLuz::Luz_Ambiental && !modelo_usado->tieneTextura()) {
+                nombreSubrutinaMaterial_Textura = "colorAmbientalMaterial";
             }
 
             GLint subrutinaMaterial_O_Textura  = glGetSubroutineUniformLocation ( modelo_usado->getShaderModelo()->id_sp(), GL_FRAGMENT_SHADER, "uniformEleccionColor" );
