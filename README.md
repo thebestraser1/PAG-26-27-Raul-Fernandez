@@ -6600,7 +6600,7 @@ vec3 focoLuzNM(vec3 colorDePartida) {
     vec3 l = normalize( entrada.posLuzTg-entrada.posicionTg );
     vec3 d = normalize( entrada.direccionTg );                  /*Hay que normalizar porque interpola el ráster*/
     float cosGamma = cos(spotAngle * M_PI / 180.0);
-    float spotFactor = 1.0;
+    float spotFactor = pow(max( dot(-l,d), 0.0), sf);
 
     if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
     vec4 normalBM = 2 * ( texture ( muestreadorNormal, entrada.cTexturaV ) - 0.5 );     /*Conversión de color a normal*/
@@ -6623,6 +6623,9 @@ void main ()
 ```
 
 _NOTA: Los puntos suspensivos en la implementación denotan lo que no ha cambiado respecto al shader de la práctica 9._
+
+_NOTA 2: Se ha añadido para el foco (también en la práctica 9) la atenuación del factor `s` sobre `spotFactor` para generar
+focos más realistas._
 
 Un apunte interesante es la necesidad de **normalizar los datos de entrada del vertex shader**. Como el rasterizador
 interpola los datos que sacábamos del vertex shader, ahora puede ser necesario normalizar (pues, esa interpolación

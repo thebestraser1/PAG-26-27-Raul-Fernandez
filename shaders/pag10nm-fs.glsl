@@ -177,7 +177,7 @@ vec3 focoLuzNM(vec3 colorDePartida) {
     vec3 l = normalize( entrada.posLuzTg-entrada.posicionTg );
     vec3 d = normalize( entrada.direccionTg );                  /*Hay que normalizar porque interpola el ráster*/
     float cosGamma = cos(spotAngle * M_PI / 180.0);
-    float spotFactor = pow(max( cosGamma, 0.0), sf);
+    float spotFactor = pow(max( dot(-l,d), 0.0), sf);
 
     if (dot(-l, d) < cosGamma) { spotFactor = 0.0; }
     vec4 normalBM = 2 * ( texture ( muestreadorNormal, entrada.cTexturaV ) - 0.5 );
